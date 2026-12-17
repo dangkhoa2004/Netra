@@ -25,10 +25,10 @@ fn migrates_and_reopens() {
     let path = dir.join("m.db");
     let _ = std::fs::remove_file(&path);
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 2);
+    assert_eq!(s.schema_version().unwrap(), 3);
     drop(s);
     let s = Store::open(&path).unwrap(); // idempotent
-    assert_eq!(s.schema_version().unwrap(), 2);
+    assert_eq!(s.schema_version().unwrap(), 3);
     let mode: String = s
         .conn()
         .query_row("PRAGMA journal_mode", [], |r| r.get(0))
@@ -440,10 +440,22 @@ fn session_checkpoints_update_in_place() {
     assert_eq!(n, 1);
 }
 
-fn conn_rec(a: &AppIdentity, pid: u32, lport: u16, remote: &str, rport: u16, at: Millis) -> ConnectionRecord {
+fn conn_rec(
+    a: &AppIdentity,
+    pid: u32,
+    lport: u16,
+    remote: &str,
+    rport: u16,
+    at: Millis,
+) -> ConnectionRecord {
     ConnectionRecord {
-        app: a.clone(), pid, protocol: Protocol::Tcp,
-        local: ("10.0.0.2".into(), lport), remote: (remote.into(), rport), seen_at: at, state: 5,
+        app: a.clone(),
+        pid,
+        protocol: Protocol::Tcp,
+        local: ("10.0.0.2".into(), lport),
+        remote: (remote.into(), rport),
+        seen_at: at,
+        state: 5,
     }
 }
 
@@ -452,8 +464,18 @@ fn explorer_fixture() -> (Store, AppIdentity, AppIdentity) {
     let (chrome, discord) = (app("chrome"), app("discord"));
     let b = Batch {
         sessions: vec![
-            SessionRecord { app: chrome.clone(), pid: 1, started_at: T0 - 30 * MIN, ended_at: T0 + 90 * MIN },
-            SessionRecord { app: discord.clone(), pid: 2, started_at: T0 + 2 * HOUR, ended_at: T0 + 2 * HOUR + 10 * MIN },
+            SessionRecord {
+                app: chrome.clone(),
+                pid: 1,
+                started_at: T0 - 30 * MIN,
+                ended_at: T0 + 90 * MIN,
+            },
+            SessionRecord {
+                app: discord.clone(),
+                pid: 2,
+                started_at: T0 + 2 * HOUR,
+                ended_at: T0 + 2 * HOUR + 10 * MIN,
+            },
         ],
         network: vec![
             net(&chrome, T0 + 5 * MIN, Protocol::Tcp, 100, 1_000),
@@ -466,7 +488,12 @@ fn explorer_fixture() -> (Store, AppIdentity, AppIdentity) {
             conn_rec(&discord, 2, 50003, "162.159.1.1", 3478, T0 + 2 * HOUR),
             conn_rec(&discord, 2, 50004, "162.159.1.1", 443, T0 + 2 * HOUR + MIN),
         ],
-        dns: vec![DnsRecord { app: Some(chrome.clone()), hostname: "www.google.com".into(), address: "142.250.1.1".into(), observed_at: T0 }],
+        dns: vec![DnsRecord {
+            app: Some(chrome.clone()),
+            hostname: "www.google.com".into(),
+            address: "142.250.1.1".into(),
+            observed_at: T0,
+        }],
     };
     s.write(&b, T0).unwrap();
     (s, chrome, discord)
@@ -474,8 +501,17 @@ fn explorer_fixture() -> (Store, AppIdentity, AppIdentity) {
 
 fn filter() -> ConnectionFilter {
     ConnectionFilter {
-        from: T0 - DAY, to: T0 + DAY, app_id: None, protocol: None, family: None, seen_since: None,
-        search: None, sort: ConnSort::LastSeen, desc: true, limit: 100, offset: 0,
+        from: T0 - DAY,
+        to: T0 + DAY,
+        app_id: None,
+        protocol: None,
+        family: None,
+        seen_since: None,
+        search: None,
+        sort: ConnSort::LastSeen,
+        desc: true,
+        limit: 100,
+        offset: 0,
     }
 }
 
@@ -484,8 +520,14 @@ fn series_splits_sessions_across_buckets() {
     let (s, _, _) = explorer_fixture();
     let edges = [T0 - HOUR, T0, T0 + HOUR, T0 + 2 * HOUR, T0 + 3 * HOUR];
     let b = s.series(&edges, None).unwrap();
-    assert_eq!(b.iter().map(|x| x.active_ms / MIN).collect::<Vec<_>>(), vec![30, 60, 30, 10]);
-    assert_eq!(b.iter().map(|x| x.bytes_recv).collect::<Vec<_>>(), vec![0, 1_000, 500, 70]);
+    assert_eq!(
+        b.iter().map(|x| x.active_ms / MIN).collect::<Vec<_>>(),
+        vec![30, 60, 30, 10]
+    );
+    assert_eq!(
+        b.iter().map(|x| x.bytes_recv).collect::<Vec<_>>(),
+        vec![0, 1_000, 500, 70]
+    );
     let chrome_id = s.app_summaries(T0 - DAY, T0 + DAY).unwrap()[0].application_id;
     let only = s.series(&edges, Some(chrome_id)).unwrap();
     assert_eq!(only[3].active_ms, 0);
@@ -497,15 +539,28 @@ fn app_summaries_combine_usage_network_connections() {
     let (s, _, _) = explorer_fixture();
     let v = s.app_summaries(T0, T0 + DAY).unwrap();
     assert_eq!(v[0].display_name, "chrome");
-    assert_eq!((v[0].active_ms, v[0].bytes_recv, v[0].connections), (90 * MIN, 1_500, 2));
+    assert_eq!(
+        (v[0].active_ms, v[0].bytes_recv, v[0].connections),
+        (90 * MIN, 1_500, 2)
+    );
     assert_eq!(v[1].display_name, "discord");
     assert_eq!(v[1].last_activity_at, Some(T0 + 2 * HOUR + 10 * MIN));
     let info = s.app_info(v[0].application_id).unwrap().unwrap();
     assert_eq!(info.exe_name, "chrome.exe");
     assert!(s.app_info(9999).unwrap().is_none());
     let proto = s.network_by_protocol(T0, T0 + DAY, None).unwrap();
-    assert_eq!((proto[0].protocol, proto[0].bytes_recv, proto[1].protocol, proto[1].bytes_recv), ("tcp", 1_000, "udp", 570));
-    let sess = s.session_rows(T0, T0 + DAY, Some(v[0].application_id), 10).unwrap();
+    assert_eq!(
+        (
+            proto[0].protocol,
+            proto[0].bytes_recv,
+            proto[1].protocol,
+            proto[1].bytes_recv
+        ),
+        ("tcp", 1_000, "udp", 570)
+    );
+    let sess = s
+        .session_rows(T0, T0 + DAY, Some(v[0].application_id), 10)
+        .unwrap();
     assert_eq!((sess.len(), sess[0].started_at), (1, T0)); // clipped to range
 }
 
@@ -514,30 +569,243 @@ fn connection_search_filters_and_paging() {
     let (s, chrome, _) = explorer_fixture();
     let q = |f: ConnectionFilter| s.query_connections(&f).unwrap();
     assert_eq!(q(filter()).total, 4);
-    let by = |t: &str| q(ConnectionFilter { search: Some(t.into()), ..filter() }).rows.into_iter().map(|r| r.remote_address).collect::<Vec<_>>();
-    assert_eq!(by("142.250"), vec!["142.250.1.1"]);            // IP prefix
-    assert_eq!(by("WWW.GOOGLE"), vec!["142.250.1.1"]);         // hostname prefix, case-insensitive
-    assert_eq!(by("3478"), vec!["162.159.1.1"]);               // port
-    assert_eq!(by("disc").len(), 2);                           // app name contains
-    assert_eq!(by("%").len(), 0);                              // LIKE wildcard escaped
-    assert_eq!(by("'; DROP TABLE connections; --").len(), 0);  // bound parameter, harmless
+    let by = |t: &str| {
+        q(ConnectionFilter {
+            search: Some(t.into()),
+            ..filter()
+        })
+        .rows
+        .into_iter()
+        .map(|r| r.remote_address)
+        .collect::<Vec<_>>()
+    };
+    assert_eq!(by("142.250"), vec!["142.250.1.1"]); // IP prefix
+    assert_eq!(by("WWW.GOOGLE"), vec!["142.250.1.1"]); // hostname prefix, case-insensitive
+    assert_eq!(by("3478"), vec!["162.159.1.1"]); // port
+    assert_eq!(by("disc").len(), 2); // app name contains
+    assert_eq!(by("%").len(), 0); // LIKE wildcard escaped
+    assert_eq!(by("'; DROP TABLE connections; --").len(), 0); // bound parameter, harmless
     assert_eq!(q(filter()).total, 4);
-    assert_eq!(q(ConnectionFilter { family: Some(IpFamily::V6), ..filter() }).total, 1);
-    assert_eq!(q(ConnectionFilter { seen_since: Some(T0 + HOUR), ..filter() }).total, 2);
-    let page = q(ConnectionFilter { sort: ConnSort::Port, desc: false, limit: 2, offset: 2, ..filter() });
-    assert_eq!((page.total, page.rows.len(), page.rows[1].remote_port), (4, 2, 3478));
-    let first = &q(ConnectionFilter { search: Some("142.250".into()), ..filter() }).rows[0];
+    assert_eq!(
+        q(ConnectionFilter {
+            family: Some(IpFamily::V6),
+            ..filter()
+        })
+        .total,
+        1
+    );
+    assert_eq!(
+        q(ConnectionFilter {
+            seen_since: Some(T0 + HOUR),
+            ..filter()
+        })
+        .total,
+        2
+    );
+    let page = q(ConnectionFilter {
+        sort: ConnSort::Port,
+        desc: false,
+        limit: 2,
+        offset: 2,
+        ..filter()
+    });
+    assert_eq!(
+        (page.total, page.rows.len(), page.rows[1].remote_port),
+        (4, 2, 3478)
+    );
+    let first = &q(ConnectionFilter {
+        search: Some("142.250".into()),
+        ..filter()
+    })
+    .rows[0];
     let h = first.host.clone().unwrap();
-    assert_eq!((h.hostname.as_str(), h.same_app, first.display_name.as_str()), ("www.google.com", true, chrome.display_name.as_str()));
-    assert!(s.query_connections(&ConnectionFilter { limit: 0, ..filter() }).is_err());
-    assert!(s.query_connections(&ConnectionFilter { protocol: Some(7), ..filter() }).is_err());
+    assert_eq!(
+        (h.hostname.as_str(), h.same_app, first.display_name.as_str()),
+        ("www.google.com", true, chrome.display_name.as_str())
+    );
+    assert!(
+        s.query_connections(&ConnectionFilter {
+            limit: 0,
+            ..filter()
+        })
+        .is_err()
+    );
+    assert!(
+        s.query_connections(&ConnectionFilter {
+            protocol: Some(7),
+            ..filter()
+        })
+        .is_err()
+    );
 }
 
 #[test]
 fn destinations_group_by_address() {
     let (s, _, _) = explorer_fixture();
     let d = s.destinations(T0 - DAY, T0 + DAY, None, 10).unwrap();
-    assert_eq!((d[0].remote_address.as_str(), d[0].connections, d[0].ports.clone()), ("162.159.1.1", 2, vec![443, 3478]));
-    let g = d.iter().find(|x| x.remote_address == "142.250.1.1").unwrap();
+    assert_eq!(
+        (
+            d[0].remote_address.as_str(),
+            d[0].connections,
+            d[0].ports.clone()
+        ),
+        ("162.159.1.1", 2, vec![443, 3478])
+    );
+    let g = d
+        .iter()
+        .find(|x| x.remote_address == "142.250.1.1")
+        .unwrap();
     assert_eq!(g.host.as_ref().unwrap().hostname, "www.google.com");
+}
+
+#[test]
+fn new_destinations_reported_once_per_app_and_address() {
+    let mut s = Store::open_in_memory().unwrap();
+    let c = app("chrome");
+    let out = s
+        .write(
+            &Batch {
+                connections: vec![
+                    conn_rec(&c, 1, 1, "1.1.1.1", 443, T0),
+                    conn_rec(&c, 1, 2, "1.1.1.1", 80, T0),
+                ],
+                ..Default::default()
+            },
+            T0,
+        )
+        .unwrap();
+    assert_eq!(out.new_destinations.len(), 1);
+    assert_eq!(out.new_destinations[0].remote_address, "1.1.1.1");
+    let out = s
+        .write(
+            &Batch {
+                connections: vec![
+                    conn_rec(&c, 1, 3, "1.1.1.1", 443, T0 + MIN),
+                    conn_rec(&c, 1, 4, "8.8.8.8", 53, T0 + MIN),
+                ],
+                ..Default::default()
+            },
+            T0,
+        )
+        .unwrap();
+    assert_eq!(
+        out.new_destinations
+            .iter()
+            .map(|d| d.remote_address.as_str())
+            .collect::<Vec<_>>(),
+        vec!["8.8.8.8"]
+    );
+    // Unresolved processes never produce "new destination" findings.
+    let out = s
+        .write(
+            &Batch {
+                connections: vec![conn_rec(
+                    &AppIdentity::unresolved(),
+                    0,
+                    5,
+                    "9.9.9.9",
+                    443,
+                    T0,
+                )],
+                ..Default::default()
+            },
+            T0,
+        )
+        .unwrap();
+    assert!(out.new_destinations.is_empty());
+}
+
+#[test]
+fn alerts_lifecycle() {
+    let (s, _, _) = explorer_fixture();
+    let app_id = s.app_summaries(T0 - DAY, T0 + DAY).unwrap()[0].application_id;
+    assert_eq!(
+        s.last_alert_at("network_spike", Some(app_id)).unwrap(),
+        None
+    );
+    s.insert_alert(
+        "network_spike",
+        Some(app_id),
+        "Unusual network activity",
+        "chrome above 10 MB/s",
+        T0,
+    )
+    .unwrap();
+    s.insert_alert("new_destination", None, "t", "d", T0 + 1)
+        .unwrap();
+    assert_eq!(
+        s.last_alert_at("network_spike", Some(app_id)).unwrap(),
+        Some(T0)
+    );
+    assert_eq!(s.unread_alerts().unwrap(), 2);
+    let l = s.list_alerts(10).unwrap();
+    assert_eq!(
+        (l[0].kind.as_str(), l[1].display_name.as_deref()),
+        ("new_destination", Some("chrome"))
+    );
+    assert_eq!(s.mark_alerts_read(T0 + 5).unwrap(), 2);
+    assert_eq!(s.unread_alerts().unwrap(), 0);
+}
+
+#[test]
+fn clear_scopes_are_independent() {
+    let (mut s, _, _) = explorer_fixture();
+    s.set_setting("monitoring.usage", "false").unwrap();
+    s.clear(ClearScope::Connections).unwrap();
+    assert_eq!(s.count_connections(0, i64::MAX).unwrap(), 0);
+    assert!(s.total_active_ms(0, i64::MAX).unwrap() > 0);
+    s.clear(ClearScope::Usage).unwrap();
+    assert_eq!(s.total_active_ms(0, i64::MAX).unwrap(), 0);
+    assert!(s.network_totals(0, i64::MAX).unwrap().1 > 0);
+    s.clear(ClearScope::All).unwrap();
+    assert_eq!(s.network_totals(0, i64::MAX).unwrap(), (0, 0));
+    assert!(s.app_summaries(0, i64::MAX).unwrap().is_empty());
+    assert_eq!(
+        s.get_setting("monitoring.usage").unwrap().as_deref(),
+        Some("false")
+    ); // settings kept
+}
+
+#[test]
+fn global_search_and_export() {
+    let (s, _, _) = explorer_fixture();
+    let r = s.search("chro", 10).unwrap();
+    assert_eq!(r.apps[0].display_name, "chrome");
+    assert_eq!(
+        s.search("WWW.goo", 10).unwrap().hosts[0].hostname,
+        "www.google.com"
+    );
+    assert_eq!(s.search("162.159", 10).unwrap().addresses[0].connections, 2);
+    assert_eq!(s.search("3478", 10).unwrap().ports[0].port, 3478);
+    assert_eq!(s.search("", 10).unwrap(), SearchResults::default());
+
+    let mut rows = Vec::new();
+    let n = s
+        .export(ExportKind::Connections, T0 - DAY, T0 + DAY, &mut |c| {
+            rows.push(c.to_vec());
+            Ok(())
+        })
+        .unwrap();
+    assert_eq!(n, 4);
+    assert_eq!(rows[0].len(), ExportKind::Connections.headers().len());
+    assert_eq!(rows[0][11], Cell::Text("www.google.com".into()));
+    assert!(matches!(rows[0][8], Cell::Time(_)));
+    let n = s
+        .export(ExportKind::Usage, T0, T0 + DAY, &mut |_| Ok(()))
+        .unwrap();
+    assert_eq!(n, 2);
+}
+
+#[test]
+fn retention_reads_settings_with_bounds() {
+    let s = Store::open_in_memory().unwrap();
+    assert_eq!(s.retention().unwrap(), Retention::default());
+    s.set_setting("retention.connection_days", "7").unwrap();
+    s.set_setting("retention.hour_network_days", "0").unwrap(); // out of bounds -> default
+    s.set_setting("retention.session_days", "90").unwrap();
+    let r = s.retention().unwrap();
+    assert_eq!(
+        (r.connection_days, r.hour_network_days, r.session_days),
+        (7, 365, Some(90))
+    );
 }

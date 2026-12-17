@@ -3,12 +3,15 @@ import { lazy, Suspense } from 'react'
 import { createHashRouter, Navigate, RouterProvider, type RouteObject } from 'react-router'
 import { TooltipProvider } from '../components/ui/tooltip'
 import { ActivityPage } from '../features/activity/ActivityPage'
+import { AlertsPage } from '../features/alerts/AlertsPage'
+import { AnalyticsPage } from '../features/analytics/AnalyticsPage'
+import { NetworkMapPage } from '../features/map/NetworkMapPage'
+import { SettingsPage } from '../features/settings/SettingsPage'
 import { AppDetailPage } from '../features/applications/AppDetailPage'
 import { ApplicationsPage } from '../features/applications/ApplicationsPage'
 import { ConnectionsPage } from '../features/connections/ConnectionsPage'
 import { NetworkPage } from '../features/network/NetworkPage'
 import { OverviewPage } from '../features/overview/OverviewPage'
-import { NotBuilt } from '../components/NotBuilt'
 import { RouteError } from '../components/RouteError'
 import { Layout } from './Layout'
 import { ThemeEffect } from './ThemeEffect'
@@ -58,9 +61,10 @@ const router = createHashRouter([
       { path: 'applications/:id', element: <AppDetailPage /> },
       { path: 'network', element: <NetworkPage /> },
       { path: 'connections', element: <ConnectionsPage /> },
-      { path: 'analytics', element: <NotBuilt title="Analytics" phase={7} /> },
-      { path: 'alerts', element: <NotBuilt title="Alerts" phase={7} /> },
-      { path: 'settings', element: <NotBuilt title="Settings" phase={7} /> },
+      { path: 'map', element: <NetworkMapPage /> },
+      { path: 'analytics', element: <AnalyticsPage /> },
+      { path: 'alerts', element: <AlertsPage /> },
+      { path: 'settings', element: <SettingsPage /> },
       { path: '*', element: <Navigate to="/overview" replace /> },
     ],
   },

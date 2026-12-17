@@ -7,17 +7,27 @@
 mod connq;
 mod explore;
 mod identity;
+mod manage;
 mod migrate;
 mod queries;
 mod retention;
 mod write;
 
-pub use connq::{ConnSort, ConnectionFilter, ConnectionPage, ConnectionRow, Destination, IpFamily, MAX_PAGE};
+pub use connq::{
+    ConnSort, ConnectionFilter, ConnectionPage, ConnectionRow, Destination, IpFamily, MAX_PAGE,
+};
 pub use explore::{AppInfo, AppSummary, Bucket, MAX_EDGES, ProtocolTotal, SessionRow, check_edges};
 pub use identity::AppIdentity;
+pub use manage::{
+    AlertRow, Cell, ClearScope, ExportKind, SearchAddress, SearchApp, SearchHost, SearchPort,
+    SearchResults,
+};
 pub use queries::{AppNetwork, AppUsage, ConnectionView, HostEvidence, NetworkPoint, SessionView};
 pub use retention::{CleanupReport, Retention};
-pub use write::{Batch, ConnectionRecord, DnsRecord, NetworkRecord, Protocol, SessionRecord};
+pub use write::{
+    Batch, ConnectionRecord, DnsRecord, NetworkRecord, NewDestination, Protocol, SessionRecord,
+    WriteOutcome,
+};
 
 use std::path::Path;
 

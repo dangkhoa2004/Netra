@@ -1,9 +1,14 @@
-//! netra-collector
+//! netra-collector — GUI subsystem, so no console window appears when it is
+//! started at logon; CLI subcommands attach to the parent console to print.
 //!
 //!   netra-collector [run] [--db PATH] [--console]   start the collector
 //!   netra-collector launch                           start it fully detached (used by the UI)
 //!   netra-collector status|live|pause|resume|reload|stop   talk to a running collector
 //!   netra-collector report [--db PATH]               last-24h summary from the database
+//!   netra-collector install-task | uninstall-task    (elevated) elevated logon task for ETW
+//!   netra-collector task-status                      {"installed": bool}
+
+#![windows_subsystem = "windows"]
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -17,7 +22,9 @@ use netra_collector::winevents::{self, SysEvent};
 use netra_collector::{data_dir, default_db, logging, now_ms};
 use netra_storage::Store;
 use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
-use windows::Win32::System::Console::SetConsoleCtrlHandler;
+use windows::Win32::System::Console::{
+    ATTACH_PARENT_PROCESS, AttachConsole, SetConsoleCtrlHandler,
+};
 use windows::Win32::System::Threading::CreateMutexW;
 use windows::core::BOOL;
 use windows::core::w;
@@ -70,8 +77,9 @@ fn run(args: &[String]) -> anyhow::Result<()> {
 
     let (tx, rx) = channel::<Msg>();
     let _ = CTRL_TX.set(tx.clone());
-    // SAFETY: registers a static extern fn.
-    unsafe { SetConsoleCtrlHandler(Some(on_ctrl), true) }?;
+    // SAFETY: registers a static extern fn. Without a console (normal
+    // windowless run) this is harmless; logoff is handled via WM_ENDSESSION.
+    let _ = unsafe { SetConsoleCtrlHandler(Some(on_ctrl), true) };
 
     let ev_tx = std::sync::Mutex::new(tx.clone());
     winevents::spawn(move |e| {
@@ -160,6 +168,11 @@ fn main() -> ExitCode {
         .map(String::as_str)
         .filter(|c| !c.starts_with("--"))
         .unwrap_or("run");
+    if cmd != "run" || args.iter().any(|a| a == "--console") {
+        // SAFETY: no pointers; failure just means there is no parent console
+        // (output then goes to inherited handles, e.g. a pipe, or nowhere).
+        let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+    }
     let client = |r: Request| match ipc::request(r) {
         Ok(json) => {
             println!("{json}");
@@ -186,6 +199,26 @@ fn main() -> ExitCode {
                 ExitCode::from(1)
             }
         },
+        "install-task" | "uninstall-task" => {
+            let r = if cmd == "install-task" {
+                std::env::current_exe()
+                    .map_err(anyhow::Error::from)
+                    .and_then(|exe| netra_collector::task::install(&exe))
+            } else {
+                netra_collector::task::uninstall()
+            };
+            match r {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("error: {e:#}");
+                    ExitCode::from(1)
+                }
+            }
+        }
+        "task-status" => {
+            println!("{{\"installed\":{}}}", netra_collector::task::installed());
+            ExitCode::SUCCESS
+        }
         "status" => client(Request::Status),
         "live" => client(Request::Live),
         "pause" => client(Request::Pause),

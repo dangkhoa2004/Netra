@@ -32,7 +32,17 @@ pub(crate) type CmdResult<T> = Result<T, CmdError>;
 pub struct Db(Mutex<Option<Store>>);
 
 impl Db {
-    pub(crate) fn with<T>(&self, f: impl FnOnce(&Store) -> anyhow::Result<T>) -> CmdResult<Option<T>> {
+    /// Drops the read connection (required before replacing the database file).
+    pub(crate) fn close(&self) {
+        if let Ok(mut g) = self.0.lock() {
+            *g = None;
+        }
+    }
+
+    pub(crate) fn with<T>(
+        &self,
+        f: impl FnOnce(&Store) -> anyhow::Result<T>,
+    ) -> CmdResult<Option<T>> {
         let mut guard = self
             .0
             .lock()
@@ -78,7 +88,7 @@ impl Range {
     }
 }
 
-fn collector(req: Request) -> CmdResult<Value> {
+pub(crate) fn collector(req: Request) -> CmdResult<Value> {
     match ipc::request(req) {
         Ok(s) => serde_json::from_str(&s).map_err(|e| CmdError::new("collector", e)),
         Err(e) if e.to_string().contains("not running") => {
@@ -129,6 +139,11 @@ pub fn start_collector() -> CmdResult<()> {
             "not_found",
             format!("collector binary not found at {}", exe.display()),
         ));
+    }
+    // If the user enabled per-app network measurement, the collector runs
+    // from the elevated logon task; start that instead (no UAC prompt).
+    if netra_collector::task::installed() {
+        return netra_collector::task::run_now().map_err(|e| CmdError::new("task", e));
     }
     let status = std::process::Command::new(&exe)
         .arg("launch")

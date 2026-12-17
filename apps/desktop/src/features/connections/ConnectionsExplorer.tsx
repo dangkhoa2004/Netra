@@ -40,14 +40,16 @@ export function ConnectionsExplorer({
   live,
   appId,
   apps,
+  initialSearch = '',
 }: {
   range: () => TimeRange
   rangeKey: string
   live: boolean
   appId?: number
   apps?: AppSummary[]
+  initialSearch?: string
 }) {
-  const [search, setSearch] = useState('')
+  const [search, setSearch] = useState(initialSearch)
   const [scope, setScope] = useState<Scope>('all')
   const [fam, setFam] = useState<Fam>('any')
   const [app, setApp] = useState<string>('any')

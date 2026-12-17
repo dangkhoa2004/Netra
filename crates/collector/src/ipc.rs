@@ -27,7 +27,7 @@ use windows::core::{HSTRING, PWSTR};
 
 const MAX_MSG: usize = 4096;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "cmd", rename_all = "snake_case")]
 pub enum Request {
     Status,
@@ -36,6 +36,16 @@ pub enum Request {
     Resume,
     ReloadSettings,
     Shutdown,
+    /// Keys must be on the allow-list in `config::validate_setting`.
+    SetSettings {
+        values: std::collections::BTreeMap<String, String>,
+    },
+    ClearData {
+        scope: netra_storage::ClearScope,
+    },
+    /// Online backup into `%LOCALAPPDATA%\Netra\backups` (fixed location).
+    Backup,
+    MarkAlertsRead,
 }
 
 pub fn parse_request(line: &str) -> Result<Request, String> {
@@ -102,7 +112,12 @@ fn write_line(h: HANDLE, s: &str) -> anyhow::Result<()> {
 /// on a background thread. `handle` maps a request to a JSON response.
 pub fn serve(handle: impl Fn(Request) -> serde_json::Value + Send + 'static) -> anyhow::Result<()> {
     let name = HSTRING::from(pipe_name()?);
-    let sddl = HSTRING::from(format!("D:P(A;;GA;;;{})", current_user_sid()?));
+    // Explicit Medium integrity label: an elevated (High IL) collector stays
+    // reachable by the normal, unelevated UI of the same user.
+    let sddl = HSTRING::from(format!(
+        "D:P(A;;GA;;;{})S:(ML;;NW;;;ME)",
+        current_user_sid()?
+    ));
     let mut psd = PSECURITY_DESCRIPTOR::default();
     // SAFETY: sddl is a valid NUL-terminated string; psd receives a
     // LocalAlloc'd descriptor that lives for the whole process (the pipe
@@ -218,6 +233,11 @@ mod tests {
         assert!(parse_request(r#"{"cmd":"exec","arg":"calc"}"#).is_err());
         assert!(parse_request("not json").is_err());
         assert!(parse_request(&"x".repeat(5000)).is_err());
+        assert!(matches!(
+            parse_request(r#"{"cmd":"clear_data","scope":"connections"}"#),
+            Ok(Request::ClearData { .. })
+        ));
+        assert!(parse_request(r#"{"cmd":"clear_data","scope":"settings"}"#).is_err());
     }
 
     #[test]

@@ -94,6 +94,21 @@ impl Batch {
     }
 }
 
+/// A connection to an address this application had never been seen
+/// contacting before (within retained history).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewDestination {
+    pub application_id: i64,
+    pub display_name: String,
+    pub remote_address: String,
+    pub app_first_seen_at: Millis,
+}
+
+#[derive(Debug, Default, Clone)]
+pub struct WriteOutcome {
+    pub new_destinations: Vec<NewDestination>,
+}
+
 pub fn minute_bucket(at: Millis) -> Millis {
     at - at.rem_euclid(60_000)
 }
@@ -140,9 +155,10 @@ fn upsert_apps(
 
 impl Store {
     /// Commits a whole batch atomically. `now` stamps application last_seen.
-    pub fn write(&mut self, batch: &Batch, now: Millis) -> anyhow::Result<()> {
+    pub fn write(&mut self, batch: &Batch, now: Millis) -> anyhow::Result<WriteOutcome> {
+        let mut outcome = WriteOutcome::default();
         if batch.is_empty() {
-            return Ok(());
+            return Ok(outcome);
         }
         let tx = self.conn.transaction()?;
         {
@@ -191,7 +207,29 @@ impl Store {
                  ON CONFLICT(pid, protocol, local_address, local_port, remote_address, remote_port)
                  DO UPDATE SET last_seen_at = MAX(last_seen_at, excluded.last_seen_at), state = excluded.state",
             )?;
+            let mut seen_before = tx.prepare_cached(
+                "SELECT EXISTS(SELECT 1 FROM connections WHERE application_id = ?1 AND remote_address = ?2)",
+            )?;
+            let mut app_meta = tx.prepare_cached(
+                "SELECT display_name, first_seen_at FROM applications WHERE id = ?1",
+            )?;
+            let mut reported = std::collections::HashSet::new();
             for c in &batch.connections {
+                let app_id = id(&c.app);
+                if c.app.identity_key != AppIdentity::UNRESOLVED
+                    && !reported.contains(&(app_id, c.remote.0.as_str()))
+                    && !seen_before.query_row((app_id, &c.remote.0), |r| r.get::<_, bool>(0))?
+                {
+                    let (display_name, app_first_seen_at) =
+                        app_meta.query_row([app_id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+                    outcome.new_destinations.push(NewDestination {
+                        application_id: app_id,
+                        display_name,
+                        remote_address: c.remote.0.clone(),
+                        app_first_seen_at,
+                    });
+                    reported.insert((app_id, c.remote.0.as_str()));
+                }
                 st.execute((
                     id(&c.app),
                     c.pid,
@@ -219,6 +257,6 @@ impl Store {
             }
         }
         tx.commit()?;
-        Ok(())
+        Ok(outcome)
     }
 }

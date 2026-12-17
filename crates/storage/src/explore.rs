@@ -67,8 +67,14 @@ pub struct SessionRow {
 
 /// Validates bucket edges: 2..=MAX_EDGES strictly increasing timestamps.
 pub fn check_edges(edges: &[Millis]) -> anyhow::Result<()> {
-    anyhow::ensure!((2..=MAX_EDGES).contains(&edges.len()), "need 2..={MAX_EDGES} bucket edges");
-    anyhow::ensure!(edges.windows(2).all(|w| w[0] < w[1]), "bucket edges must be strictly increasing");
+    anyhow::ensure!(
+        (2..=MAX_EDGES).contains(&edges.len()),
+        "need 2..={MAX_EDGES} bucket edges"
+    );
+    anyhow::ensure!(
+        edges.windows(2).all(|w| w[0] < w[1]),
+        "bucket edges must be strictly increasing"
+    );
     Ok(())
 }
 
@@ -144,7 +150,13 @@ impl Store {
     }
 
     /// Sessions overlapping the range (clipped), newest first.
-    pub fn session_rows(&self, from: Millis, to: Millis, app_id: Option<i64>, limit: u32) -> anyhow::Result<Vec<SessionRow>> {
+    pub fn session_rows(
+        &self,
+        from: Millis,
+        to: Millis,
+        app_id: Option<i64>,
+        limit: u32,
+    ) -> anyhow::Result<Vec<SessionRow>> {
         let mut st = self.conn.prepare_cached(
             "SELECT a.id, a.display_name, s.pid, MAX(s.started_at, ?1), MIN(s.ended_at, ?2)
              FROM usage_sessions s JOIN applications a ON a.id = s.application_id
@@ -171,7 +183,13 @@ impl Store {
         let (from, to) = (edges[0], edges[edges.len() - 1]);
         let mut out: Vec<Bucket> = edges
             .windows(2)
-            .map(|w| Bucket { start: w[0], end: w[1], active_ms: 0, bytes_sent: 0, bytes_recv: 0 })
+            .map(|w| Bucket {
+                start: w[0],
+                end: w[1],
+                active_ms: 0,
+                bytes_sent: 0,
+                bytes_recv: 0,
+            })
             .collect();
 
         let mut st = self.conn.prepare_cached(
@@ -210,7 +228,12 @@ impl Store {
     }
 
     /// TCP vs UDP payload bytes (tunnel transport excluded).
-    pub fn network_by_protocol(&self, from: Millis, to: Millis, app_id: Option<i64>) -> anyhow::Result<Vec<ProtocolTotal>> {
+    pub fn network_by_protocol(
+        &self,
+        from: Millis,
+        to: Millis,
+        app_id: Option<i64>,
+    ) -> anyhow::Result<Vec<ProtocolTotal>> {
         let mut st = self.conn.prepare_cached(
             "SELECT b.protocol, SUM(b.bytes_sent), SUM(b.bytes_recv) FROM (
                  SELECT application_id, protocol, bytes_sent, bytes_recv FROM network_minute WHERE bucket_start >= ?1 AND bucket_start < ?2
@@ -222,7 +245,11 @@ impl Store {
         )?;
         let rows = st.query_map(params![from, to, app_id], |r| {
             Ok(ProtocolTotal {
-                protocol: if r.get::<_, i64>(0)? == 0 { "tcp" } else { "udp" },
+                protocol: if r.get::<_, i64>(0)? == 0 {
+                    "tcp"
+                } else {
+                    "udp"
+                },
                 bytes_sent: r.get(1)?,
                 bytes_recv: r.get(2)?,
             })

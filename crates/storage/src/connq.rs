@@ -109,8 +109,14 @@ fn prefix_end(p: &str) -> String {
 impl Store {
     pub fn query_connections(&self, f: &ConnectionFilter) -> anyhow::Result<ConnectionPage> {
         anyhow::ensure!(f.from < f.to, "empty range");
-        anyhow::ensure!(f.limit > 0 && f.limit <= MAX_PAGE, "limit must be 1..={MAX_PAGE}");
-        let mut wh = vec!["c.last_seen_at >= ?".to_string(), "c.first_seen_at < ?".to_string()];
+        anyhow::ensure!(
+            f.limit > 0 && f.limit <= MAX_PAGE,
+            "limit must be 1..={MAX_PAGE}"
+        );
+        let mut wh = vec![
+            "c.last_seen_at >= ?".to_string(),
+            "c.first_seen_at < ?".to_string(),
+        ];
         let mut p: Vec<Value> = vec![f.from.into(), f.to.into()];
         if let Some(a) = f.app_id {
             wh.push("c.application_id = ?".into());
@@ -134,7 +140,10 @@ impl Store {
             anyhow::ensure!(q.len() <= 200, "search text too long");
             let lower = q.to_lowercase();
             if q.chars().all(|c| c.is_ascii_digit()) && q.len() <= 5 {
-                wh.push("(c.remote_port = ? OR (c.remote_address >= ? AND c.remote_address < ?))".into());
+                wh.push(
+                    "(c.remote_port = ? OR (c.remote_address >= ? AND c.remote_address < ?))"
+                        .into(),
+                );
                 p.push(q.parse::<i64>().unwrap_or(-1).into());
                 p.push(q.to_string().into());
                 p.push(prefix_end(q).into());
@@ -150,7 +159,10 @@ impl Store {
                 p.push(prefix_end(&lower).into());
                 p.push(lower.clone().into());
                 p.push(prefix_end(&lower).into());
-                let like = lower.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
+                let like = lower
+                    .replace('\\', "\\\\")
+                    .replace('%', "\\%")
+                    .replace('_', "\\_");
                 p.push(format!("%{like}%").into());
             }
         }
@@ -188,7 +200,11 @@ impl Store {
                 application_id: r.get(1)?,
                 display_name: r.get(2)?,
                 pid: r.get(3)?,
-                protocol: if r.get::<_, i64>(4)? == 0 { "tcp" } else { "udp" },
+                protocol: if r.get::<_, i64>(4)? == 0 {
+                    "tcp"
+                } else {
+                    "udp"
+                },
                 local_address: r.get(5)?,
                 local_port: r.get(6)?,
                 remote_address: r.get(7)?,
@@ -199,12 +215,21 @@ impl Store {
                 host: parse_host(r.get(12)?),
             })
         })?;
-        Ok(ConnectionPage { total, rows: rows.collect::<Result<_, _>>()? })
+        Ok(ConnectionPage {
+            total,
+            rows: rows.collect::<Result<_, _>>()?,
+        })
     }
 
     /// Remote addresses ranked by number of observed connections. Note: no
     /// per-destination byte counts exist (see KNOWN_LIMITATIONS.md).
-    pub fn destinations(&self, from: Millis, to: Millis, app_id: Option<i64>, limit: u32) -> anyhow::Result<Vec<Destination>> {
+    pub fn destinations(
+        &self,
+        from: Millis,
+        to: Millis,
+        app_id: Option<i64>,
+        limit: u32,
+    ) -> anyhow::Result<Vec<Destination>> {
         let sql = format!(
             "SELECT c.remote_address, GROUP_CONCAT(DISTINCT c.remote_port), COUNT(*), COUNT(DISTINCT c.application_id),
                     MIN(c.first_seen_at), MAX(c.last_seen_at), {host}
@@ -214,20 +239,23 @@ impl Store {
             host = host_subquery("c.remote_address", "?3"),
         );
         let mut st = self.conn.prepare_cached(&sql)?;
-        let rows = st.query_map(rusqlite::params![from, to, app_id, limit.min(MAX_PAGE)], |r| {
-            let ports: String = r.get::<_, Option<String>>(1)?.unwrap_or_default();
-            let mut ports: Vec<u16> = ports.split(',').filter_map(|s| s.parse().ok()).collect();
-            ports.sort_unstable();
-            Ok(Destination {
-                remote_address: r.get(0)?,
-                ports,
-                connections: r.get(2)?,
-                apps: r.get(3)?,
-                first_seen_at: r.get(4)?,
-                last_seen_at: r.get(5)?,
-                host: parse_host(r.get(6)?),
-            })
-        })?;
+        let rows = st.query_map(
+            rusqlite::params![from, to, app_id, limit.min(MAX_PAGE)],
+            |r| {
+                let ports: String = r.get::<_, Option<String>>(1)?.unwrap_or_default();
+                let mut ports: Vec<u16> = ports.split(',').filter_map(|s| s.parse().ok()).collect();
+                ports.sort_unstable();
+                Ok(Destination {
+                    remote_address: r.get(0)?,
+                    ports,
+                    connections: r.get(2)?,
+                    apps: r.get(3)?,
+                    first_seen_at: r.get(4)?,
+                    last_seen_at: r.get(5)?,
+                    host: parse_host(r.get(6)?),
+                })
+            },
+        )?;
         Ok(rows.collect::<Result<_, _>>()?)
     }
 }

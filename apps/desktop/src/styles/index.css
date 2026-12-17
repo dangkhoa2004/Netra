@@ -19,6 +19,13 @@
   --font-sans: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Cascadia Mono', Consolas, ui-monospace, monospace;
   --radius-card: 0.75rem;
+
+  /* Categorical series (charts only), tuned for dark + light backgrounds. */
+  --color-cat-1: #6ea8fe;
+  --color-cat-2: #c792ea;
+  --color-cat-3: #56d6a0;
+  --color-cat-4: #f5a76b;
+  --color-cat-5: #7fd3e6;
 }
 
 /* Spacing scale that density switches; used as gap-(--gap), p-(--card-pad). */
@@ -33,6 +40,11 @@
 
 /* Light theme: same semantics, contrast-checked against white surfaces. */
 :root[data-theme='light'] {
+  --color-cat-1: #2e6cd2;
+  --color-cat-2: #8b45c4;
+  --color-cat-3: #117f54;
+  --color-cat-4: #b4531a;
+  --color-cat-5: #1f7f99;
   --color-bg: #f4f6f9;
   --color-surface: #ffffff;
   --color-elevated: #f8fafc;

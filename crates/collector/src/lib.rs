@@ -5,12 +5,14 @@
 //! Plain std threads + channels: every source is blocking/callback-based, so
 //! an async runtime would add weight without removing any thread.
 
+pub mod alerts;
 pub mod config;
 pub mod conntrack;
 pub mod engine;
 pub mod identities;
 pub mod ipc;
 pub mod logging;
+pub mod task;
 pub mod winevents;
 pub mod writer;
 

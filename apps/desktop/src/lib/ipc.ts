@@ -292,3 +292,131 @@ export const getAppDetail = (appId: number, edges: number[]) =>
 export const getNetwork = (edges: number[]) => call('network', NetworkPageSchema.nullable(), { edges })
 export const getConnections = (filter: ConnectionFilter) =>
   call('connections', ConnectionPageSchema.nullable(), { filter })
+
+/* ---- Phase 7: settings, data, alerts, search, analytics, map ------------- */
+
+export const getSettings = () => call('settings_get', z.record(z.string(), z.string()))
+const OkSchema = z.object({ ok: z.boolean() }).loose()
+export const setSettings = (values: Record<string, string>) => call('settings_set', OkSchema, { values })
+
+export type ClearScope = 'connections' | 'usage' | 'network' | 'alerts' | 'all'
+export const clearData = (scope: ClearScope) =>
+  call('clear_data', z.object({ ok: z.boolean(), rows_deleted: z.number() }).loose(), { scope })
+
+const BackupFileSchema = z.object({ name: z.string(), bytes: z.number(), modified_ms: z.number() })
+export const StorageInfoSchema = z.object({
+  data_dir: z.string(),
+  db_bytes: z.number(),
+  wal_bytes: z.number(),
+  backups: z.array(BackupFileSchema),
+  log_bytes: z.number(),
+  schema_version: z.number().nullable(),
+})
+export type StorageInfo = z.infer<typeof StorageInfoSchema>
+export const getStorageInfo = () => call('storage_info', StorageInfoSchema)
+export const openFolder = (folder: 'data' | 'logs' | 'backups') => call('open_folder', z.null(), { folder })
+export const backupNow = () => call('backup_now', z.object({ ok: z.boolean(), path: z.string() }).loose())
+export const restoreBackup = (source: { kind: 'internal'; name: string } | { kind: 'pick' }) =>
+  call(
+    'restore_backup',
+    z.object({ ok: z.boolean(), cancelled: z.boolean().optional(), rollback: z.string().optional() }).loose(),
+    { source },
+  )
+
+export type ExportKind = 'usage' | 'network' | 'connections' | 'applications'
+export const exportData = (kind: ExportKind, format: 'csv' | 'json', from: number, to: number) =>
+  call(
+    'export_data',
+    z.object({
+      ok: z.boolean(),
+      cancelled: z.boolean().optional(),
+      rows: z.number().optional(),
+      path: z.string().optional(),
+    }),
+    { kind, format, from, to },
+  )
+
+export const AlertSchema = z.object({
+  id: z.number(),
+  kind: z.string(),
+  application_id: z.number().nullable(),
+  display_name: z.string().nullable(),
+  title: z.string(),
+  detail: z.string(),
+  created_at: z.number(),
+  read_at: z.number().nullable(),
+})
+export type Alert = z.infer<typeof AlertSchema>
+export const getAlerts = () =>
+  call('alerts_list', z.object({ unread: z.number(), alerts: z.array(AlertSchema) }).nullable())
+export const markAlertsRead = () => call('alerts_mark_read', OkSchema)
+
+export const SearchSchema = z.object({
+  apps: z.array(z.object({ application_id: z.number(), display_name: z.string(), exe_name: z.string() })),
+  hosts: z.array(z.object({ hostname: z.string(), addresses: z.number() })),
+  addresses: z.array(z.object({ address: z.string(), connections: z.number() })),
+  ports: z.array(z.object({ port: z.number(), connections: z.number() })),
+})
+export type SearchResults = z.infer<typeof SearchSchema>
+export const search = (q: string) => call('search', SearchSchema.nullable(), { q })
+
+const TotalsSchema = z.object({
+  active_ms: z.number(),
+  bytes_sent: z.number(),
+  bytes_recv: z.number(),
+  apps: z.number(),
+  connections: z.number(),
+})
+export type Totals = z.infer<typeof TotalsSchema>
+const AnalyticsSchema = z.object({
+  series: z.array(BucketSchema),
+  current: TotalsSchema,
+  previous: TotalsSchema,
+  top_apps: z.array(AppSummarySchema),
+  trends: z.array(
+    z.object({ application_id: z.number(), display_name: z.string(), series: z.array(z.number()) }),
+  ),
+  hours: z.array(z.number()).length(24),
+  destinations: z.array(DestinationSchema),
+})
+export type Analytics = z.infer<typeof AnalyticsSchema>
+export const getAnalytics = (edges: number[]) =>
+  call('analytics', AnalyticsSchema.nullable(), { edges, tzOffsetMin: -new Date().getTimezoneOffset() })
+
+const MapAppSchema = z.object({
+  application_id: z.number(),
+  display_name: z.string(),
+  connections: z.number(),
+  destinations: z.array(DestinationSchema),
+})
+export type MapApp = z.infer<typeof MapAppSchema>
+export const getNetworkMap = (from: number, to: number, maxApps: number, maxDestinations: number) =>
+  call('network_map', z.array(MapAppSchema).nullable(), { from, to, maxApps, maxDestinations })
+
+/* ---- Phase 8: window/startup prefs, elevated collector ------------------ */
+
+export const PAGES = [
+  'overview',
+  'activity',
+  'applications',
+  'network',
+  'connections',
+  'map',
+  'analytics',
+  'alerts',
+] as const
+export const UiPrefsSchema = z.object({
+  launch_at_startup: z.boolean(),
+  start_minimized: z.boolean(),
+  close_to_tray: z.boolean(),
+  startup_page: z.enum(PAGES),
+  notify_alerts: z.boolean(),
+})
+export type UiPrefs = z.infer<typeof UiPrefsSchema>
+export const getUiPrefs = () => call('ui_prefs_get', UiPrefsSchema)
+export const setUiPrefs = (value: UiPrefs) => call('ui_prefs_set', UiPrefsSchema, { value })
+export const getNetworkPermission = () =>
+  call('network_permission', z.object({ task_installed: z.boolean() }))
+const ElevResult = z.object({ ok: z.boolean(), cancelled: z.boolean().optional() })
+export const enableNetworkMeasurement = () => call('enable_network_measurement', ElevResult)
+export const disableNetworkMeasurement = () => call('disable_network_measurement', ElevResult)

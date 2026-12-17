@@ -3,8 +3,8 @@
 //! exists yet (collector never ran), so the UI can show an honest empty state.
 
 use netra_storage::{
-    AppInfo, AppSummary, AppUsage, Bucket, ConnectionFilter, ConnectionPage, ConnectionView, Destination,
-    MAX_EDGES, ProtocolTotal, SessionRow, check_edges,
+    AppInfo, AppSummary, AppUsage, Bucket, ConnectionFilter, ConnectionPage, ConnectionView,
+    Destination, MAX_EDGES, ProtocolTotal, SessionRow, check_edges,
 };
 use serde::Serialize;
 
@@ -18,7 +18,10 @@ fn range_of(edges: &[i64]) -> CmdResult<(i64, i64)> {
     check_edges(edges).map_err(|e| CmdError::new("invalid_argument", e))?;
     let (from, to) = (edges[0], edges[edges.len() - 1]);
     if from < 0 || to - from > MAX_SPAN_MS {
-        return Err(CmdError::new("invalid_argument", "range must be within 400 days"));
+        return Err(CmdError::new(
+            "invalid_argument",
+            "range must be within 400 days",
+        ));
     }
     Ok((from, to))
 }
@@ -46,7 +49,10 @@ pub fn activity(db: tauri::State<'_, Db>, edges: Vec<i64>) -> CmdResult<Option<A
 }
 
 #[tauri::command(async)]
-pub fn applications(db: tauri::State<'_, Db>, edges: Vec<i64>) -> CmdResult<Option<Vec<AppSummary>>> {
+pub fn applications(
+    db: tauri::State<'_, Db>,
+    edges: Vec<i64>,
+) -> CmdResult<Option<Vec<AppSummary>>> {
     let (from, to) = range_of(&edges)?;
     db.with(|s| s.app_summaries(from, to))
 }
@@ -62,13 +68,22 @@ pub struct AppDetail {
 }
 
 #[tauri::command(async)]
-pub fn app_detail(db: tauri::State<'_, Db>, app_id: i64, edges: Vec<i64>) -> CmdResult<Option<AppDetail>> {
+pub fn app_detail(
+    db: tauri::State<'_, Db>,
+    app_id: i64,
+    edges: Vec<i64>,
+) -> CmdResult<Option<AppDetail>> {
     let (from, to) = range_of(&edges)?;
     let r = db.with(|s| {
-        let Some(info) = s.app_info(app_id)? else { return Ok(None) };
+        let Some(info) = s.app_info(app_id)? else {
+            return Ok(None);
+        };
         Ok(Some(AppDetail {
             info,
-            summary: s.app_summaries(from, to)?.into_iter().find(|a| a.application_id == app_id),
+            summary: s
+                .app_summaries(from, to)?
+                .into_iter()
+                .find(|a| a.application_id == app_id),
             series: s.series(&edges, Some(app_id))?,
             sessions: s.session_rows(from, to, Some(app_id), 500)?,
             protocols: s.network_by_protocol(from, to, Some(app_id))?,
@@ -76,7 +91,10 @@ pub fn app_detail(db: tauri::State<'_, Db>, app_id: i64, edges: Vec<i64>) -> Cmd
         }))
     })?;
     match r {
-        Some(None) => Err(CmdError::new("not_found", format!("application {app_id} not found"))),
+        Some(None) => Err(CmdError::new(
+            "not_found",
+            format!("application {app_id} not found"),
+        )),
         Some(Some(d)) => Ok(Some(d)),
         None => Ok(None),
     }
@@ -111,9 +129,15 @@ pub fn network(db: tauri::State<'_, Db>, edges: Vec<i64>) -> CmdResult<Option<Ne
 }
 
 #[tauri::command(async)]
-pub fn connections(db: tauri::State<'_, Db>, filter: ConnectionFilter) -> CmdResult<Option<ConnectionPage>> {
+pub fn connections(
+    db: tauri::State<'_, Db>,
+    filter: ConnectionFilter,
+) -> CmdResult<Option<ConnectionPage>> {
     if filter.from < 0 || filter.from >= filter.to || filter.to - filter.from > MAX_SPAN_MS {
-        return Err(CmdError::new("invalid_argument", "range must be non-empty and within 400 days"));
+        return Err(CmdError::new(
+            "invalid_argument",
+            "range must be non-empty and within 400 days",
+        ));
     }
     db.with(|s| s.query_connections(&filter))
 }

@@ -6,15 +6,14 @@ use std::sync::atomic::Ordering;
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 
-use netra_storage::{
-    AppIdentity, Batch, DnsRecord, NetworkRecord, Protocol, Retention, SessionRecord, Store,
-};
+use netra_storage::{AppIdentity, Batch, DnsRecord, NetworkRecord, Protocol, SessionRecord, Store};
 use netra_telemetry::sessions::{Sample, SessionTracker};
 use netra_telemetry::{connections, etw, foreground, idle, interfaces, process};
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::config::{KEY_PAUSED, Settings};
+use crate::alerts::RateWatch;
+use crate::config::{AlertConfig, KEY_PAUSED, Settings, validate_setting};
 use crate::conntrack::ConnTracker;
 use crate::identities::Identities;
 use crate::ipc::Request;
@@ -77,12 +76,15 @@ pub struct Engine {
     foreground: Option<(AppIdentity, u32)>,
     started_at: Millis,
     tick: u64,
+    alert_cfg: AlertConfig,
+    rate_watch: RateWatch,
 }
 
 impl Engine {
     pub fn new(store: Store, settings_store: Store) -> anyhow::Result<Self> {
         let settings = Settings::load(&settings_store)?;
-        let writer = Writer::spawn(store)?;
+        let alert_cfg = AlertConfig::load(&settings_store)?;
+        let writer = Writer::spawn(store, alert_cfg, crate::data_dir().join("backups"))?;
         let mut e = Self {
             settings,
             settings_store,
@@ -107,6 +109,8 @@ impl Engine {
             foreground: None,
             started_at: now_ms(),
             tick: 0,
+            alert_cfg,
+            rate_watch: RateWatch::default(),
         };
         e.apply_network_setting();
         e.refresh_tunnels();
@@ -198,8 +202,7 @@ impl Engine {
             self.ids.prune(now);
         }
         if self.tick == 30 || self.tick.is_multiple_of(CLEANUP_TICKS) {
-            self.writer
-                .send(WriterMsg::Cleanup(Retention::default(), now));
+            self.writer.send(WriterMsg::Cleanup(now));
         }
     }
 
@@ -327,6 +330,7 @@ impl Engine {
             .collect();
         v.sort_by_key(|l| std::cmp::Reverse(l.down_bps + l.up_bps));
         self.live = v;
+        self.check_rate_alerts(now);
 
         if self.settings.dns_evidence {
             for d in dns {
@@ -508,6 +512,89 @@ impl Engine {
                 Err(e) => json!({ "ok": false, "error": e.to_string() }),
             },
             Request::Shutdown => json!({ "ok": true }),
+            Request::SetSettings { values } => {
+                let mut clean = Vec::with_capacity(values.len());
+                for (k, v) in values {
+                    match validate_setting(&k, &v) {
+                        Ok(v) => clean.push((k, v)),
+                        Err(e) => return json!({ "ok": false, "error": e }),
+                    }
+                }
+                let n = clean.len();
+                match self.writer.request(
+                    |r| WriterMsg::SetSettings(clean, r),
+                    Duration::from_secs(10),
+                ) {
+                    Ok(()) => {
+                        tracing::info!(count = n, "settings updated via IPC");
+                        self.reload_alert_config();
+                        self.on_ipc(Request::ReloadSettings)
+                    }
+                    Err(e) => json!({ "ok": false, "error": e }),
+                }
+            }
+            Request::ClearData { scope } => {
+                // Flush pending records first so they are cleared too.
+                self.flush(now, true);
+                match self
+                    .writer
+                    .request(|r| WriterMsg::Clear(scope, r), Duration::from_secs(120))
+                {
+                    Ok(rows) => json!({ "ok": true, "rows_deleted": rows }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                }
+            }
+            Request::Backup => {
+                self.flush(now, true);
+                match self
+                    .writer
+                    .request(WriterMsg::Backup, Duration::from_secs(300))
+                {
+                    Ok(p) => json!({ "ok": true, "path": p }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                }
+            }
+            Request::MarkAlertsRead => {
+                match self.writer.request(
+                    |r| WriterMsg::MarkAlertsRead(now, r),
+                    Duration::from_secs(10),
+                ) {
+                    Ok(n) => json!({ "ok": true, "marked": n }),
+                    Err(e) => json!({ "ok": false, "error": e }),
+                }
+            }
+        }
+    }
+
+    fn reload_alert_config(&mut self) {
+        match AlertConfig::load(&self.settings_store) {
+            Ok(c) => {
+                self.alert_cfg = c;
+                self.writer.send(WriterMsg::AlertConfig(c));
+            }
+            Err(e) => tracing::warn!(error = %e, "could not reload alert settings"),
+        }
+    }
+
+    fn check_rate_alerts(&mut self, now: Millis) {
+        let rates: Vec<(String, String, u64)> = self
+            .live
+            .iter()
+            .filter(|l| !l.is_tunnel && l.identity_key != netra_storage::AppIdentity::UNRESOLVED)
+            .map(|l| {
+                (
+                    l.identity_key.clone(),
+                    l.display_name.clone(),
+                    l.down_bps + l.up_bps,
+                )
+            })
+            .collect();
+        let fg = self
+            .foreground
+            .as_ref()
+            .map(|(a, _)| a.identity_key.as_str());
+        for t in self.rate_watch.feed(&self.alert_cfg, &rates, fg) {
+            self.writer.send(WriterMsg::Alert(t, now));
         }
     }
 
@@ -542,6 +629,7 @@ impl Engine {
                 "batches": ws.batches.load(Ordering::Relaxed),
                 "records": ws.records.load(Ordering::Relaxed),
                 "errors": ws.errors.load(Ordering::Relaxed),
+                "alerts_raised": ws.alerts.load(Ordering::Relaxed),
                 "last_error": ws.last_error.lock().ok().and_then(|l| l.clone()),
             },
             "records_dropped": self.dropped,

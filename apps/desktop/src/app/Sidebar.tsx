@@ -5,6 +5,7 @@ import {
   Bell,
   Cable,
   Gauge,
+  Share2,
   Monitor,
   Moon,
   Sun,
@@ -16,6 +17,8 @@ import {
 } from 'lucide-react'
 import { NavLink } from 'react-router'
 import { CollectorBadge } from '../components/CollectorBadge'
+import { CommandPalette } from '../components/CommandPalette'
+import { useAlerts } from '../hooks/useAlerts'
 import { Tooltip } from '../components/ui/tooltip'
 import { useUi, type ThemePref } from '../stores/ui'
 
@@ -38,25 +41,38 @@ const GROUPS: NavItem[][] = [
   [
     { to: '/network', label: 'Network', icon: Network },
     { to: '/connections', label: 'Connections', icon: Cable },
+    { to: '/map', label: 'Network Map', icon: Share2 },
   ],
   [{ to: '/analytics', label: 'Analytics', icon: BarChart3 }],
   [{ to: '/alerts', label: 'Alerts', icon: Bell }],
 ]
 
-function Item({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+function Item({ item, collapsed, badge }: { item: NavItem; collapsed: boolean; badge?: number }) {
   const Icon = item.icon
   return (
     <NavLink
       to={item.to}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
-        `flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors ${
+        `relative flex h-9 items-center gap-3 rounded-lg px-3 text-[13px] transition-colors ${
           isActive ? 'bg-elevated text-fg' : 'text-fg-2 hover:bg-elevated/60 hover:text-fg'
         }`
       }
     >
       <Icon size={17} strokeWidth={1.75} aria-hidden />
-      {!collapsed && <span>{item.label}</span>}
+      {!collapsed && <span className="flex-1">{item.label}</span>}
+      {!!badge && (
+        <span
+          aria-label={`${badge} unread`}
+          className={
+            collapsed
+              ? 'absolute ml-4 -mt-4 size-2 rounded-full bg-primary'
+              : 'rounded-full bg-primary/20 px-1.5 text-[11px] text-primary'
+          }
+        >
+          {!collapsed && badge}
+        </span>
+      )}
       {collapsed && <span className="sr-only">{item.label}</span>}
     </NavLink>
   )
@@ -68,6 +84,7 @@ export function Sidebar() {
   const theme = useUi((s) => s.theme)
   const setTheme = useUi((s) => s.setTheme)
   const ThemeIcon = THEME_ICON[theme]
+  const unread = useAlerts().data?.unread ?? 0
   return (
     <nav
       aria-label="Primary"
@@ -85,10 +102,16 @@ export function Sidebar() {
         )}
       </div>
       <div className="flex flex-1 flex-col gap-3 px-2 py-2">
+        {!collapsed && <CommandPalette />}
         {GROUPS.map((g, i) => (
           <div key={i} className="flex flex-col gap-0.5">
             {g.map((item) => (
-              <Item key={item.to} item={item} collapsed={collapsed} />
+              <Item
+                key={item.to}
+                item={item}
+                collapsed={collapsed}
+                badge={item.to === '/alerts' ? unread : undefined}
+              />
             ))}
           </div>
         ))}
