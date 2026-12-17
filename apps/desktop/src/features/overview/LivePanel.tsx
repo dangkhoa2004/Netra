@@ -2,6 +2,7 @@ import { Card } from '../../components/ui/card'
 import { EmptyState as Empty } from '../../components/ui/states'
 import { useCollectorStatus, useLive } from '../../hooks/useCollector'
 import { formatDuration, formatRate } from '../../lib/format'
+import { t } from '../../lib/i18n'
 
 export function LivePanel() {
   const status = useCollectorStatus()
@@ -13,21 +14,21 @@ export function LivePanel() {
 
   return (
     <Card
-      title="Live"
+      title={t('Live')}
       aside={
         running && (
-          <span className="flex items-center gap-1.5 text-[11px] text-success">
-            <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden /> updating
+          <span className="flex items-center gap-1.5 text-[12px] text-success">
+            <span className="size-1.5 animate-pulse rounded-full bg-success" aria-hidden /> {t('updating')}
           </span>
         )
       }
     >
       {!running ? (
-        <Empty>Collector not running.</Empty>
+        <Empty>{t('Collector not running.')}</Empty>
       ) : (
-        <div className="flex flex-col gap-3 text-[13px]">
+        <div className="flex flex-col gap-3 text-[14px]">
           <div>
-            <div className="text-[11px] text-fg-3">Foreground</div>
+            <div className="text-[12px] text-fg-3">{t('Foreground')}</div>
             <div className="flex justify-between">
               <span>{fg?.display_name ?? '—'}</span>
               {fg?.session_started_at != null && live.data?.at != null && (
@@ -36,11 +37,11 @@ export function LivePanel() {
             </div>
           </div>
           <div>
-            <div className="mb-1 text-[11px] text-fg-3">Traffic right now</div>
+            <div className="mb-1 text-[12px] text-fg-3">{t('Traffic right now')}</div>
             {!measuring ? (
-              <p className="text-fg-3">Not measured (permission required).</p>
+              <p className="text-fg-3">{t('Not measured (permission required).')}</p>
             ) : apps.length === 0 ? (
-              <p className="text-fg-3">No traffic in the last second.</p>
+              <p className="text-fg-3">{t('No traffic in the last second.')}</p>
             ) : (
               <ul className="flex flex-col gap-1">
                 {apps.map((a) => (

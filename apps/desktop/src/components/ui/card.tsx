@@ -16,8 +16,8 @@ export function Page({
     <div className="mx-auto flex max-w-[1400px] flex-col gap-(--gap) px-8 py-6">
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
-          {description && <p className="mt-0.5 text-[13px] text-fg-3">{description}</p>}
+          <h1 className="text-[26px] leading-[34px] font-bold tracking-tight">{title}</h1>
+          {description && <p className="mt-0.5 text-[14px] text-fg-3">{description}</p>}
         </div>
         {actions && <div className="flex items-center gap-2">{actions}</div>}
       </header>
@@ -40,13 +40,7 @@ export function Card({
   padded?: boolean
 }) {
   return (
-    <section
-      className={cn(
-        'rounded-card border border-border bg-surface shadow-sm shadow-black/10',
-        padded && 'p-(--card-pad)',
-        className,
-      )}
-    >
+    <section className={cn('glass rounded-card', padded && 'p-(--card-pad)', className)}>
       {(title || aside) && (
         <header
           className={cn(
@@ -54,7 +48,7 @@ export function Card({
             !padded && 'px-(--card-pad) pt-(--card-pad)',
           )}
         >
-          {title && <h2 className="text-[13px] font-medium text-fg-2">{title}</h2>}
+          {title && <h2 className="text-[18px] leading-[26px] font-semibold">{title}</h2>}
           {aside}
         </header>
       )}
@@ -66,9 +60,9 @@ export function Card({
 export function Stat({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {
   return (
     <Card>
-      <div className="text-[12px] text-fg-3">{label}</div>
+      <div className="text-[13px] text-fg-3">{label}</div>
       <div className="mt-1 text-[26px] font-semibold tracking-tight">{value}</div>
-      {sub && <div className="mt-1 text-[12px] text-fg-3">{sub}</div>}
+      {sub && <div className="mt-1 text-[13px] text-fg-3">{sub}</div>}
     </Card>
   )
 }

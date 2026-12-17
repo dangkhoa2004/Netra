@@ -4,7 +4,8 @@
 
 use netra_storage::{
     AppInfo, AppSummary, AppUsage, Bucket, ConnectionFilter, ConnectionPage, ConnectionView,
-    Destination, MAX_EDGES, ProtocolTotal, SessionRow, check_edges,
+    Destination, InterfaceBucket, InterfaceTotal, MAX_EDGES, ProtocolTotal, SessionRow,
+    check_edges,
 };
 use serde::Serialize;
 
@@ -109,6 +110,9 @@ pub struct NetworkPage {
     protocols: Vec<ProtocolTotal>,
     destinations: Vec<Destination>,
     recent: Vec<ConnectionView>,
+    /// Adapter totals (no elevation needed); physical and VPN overlap.
+    interfaces: Vec<InterfaceTotal>,
+    interface_series: Vec<InterfaceBucket>,
 }
 
 #[tauri::command(async)]
@@ -124,6 +128,8 @@ pub fn network(db: tauri::State<'_, Db>, edges: Vec<i64>) -> CmdResult<Option<Ne
             protocols: s.network_by_protocol(from, to, None)?,
             destinations: s.destinations(from, to, None, 50)?,
             recent: s.recent_connections(20)?,
+            interfaces: s.interface_totals(from, to)?,
+            interface_series: s.interface_series(&edges)?,
         })
     })
 }

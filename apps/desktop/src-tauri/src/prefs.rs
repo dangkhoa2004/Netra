@@ -3,7 +3,8 @@
 //! are needed before the web page loads, so they are not in the database
 //! (which only the collector writes).
 
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::Path;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
@@ -51,29 +52,71 @@ impl UiPrefs {
     }
 }
 
-fn path() -> PathBuf {
-    netra_collector::data_dir().join("ui-settings.json")
-}
+/// Refuse absurd writes; real preferences are a few hundred bytes.
+const MAX_BYTES: usize = 64 * 1024;
 
-/// Loads preferences; a missing or corrupt file falls back to defaults.
-pub fn load() -> UiPrefs {
-    std::fs::read(path())
+fn parse(bytes: &[u8]) -> Option<UiPrefs> {
+    serde_json::from_slice::<UiPrefs>(bytes)
         .ok()
-        .and_then(|b| serde_json::from_slice::<UiPrefs>(&b).ok())
         .filter(|p| p.validate().is_ok())
-        .unwrap_or_default()
 }
 
-/// Atomic write (temp file + rename).
-pub fn save(p: &UiPrefs) -> anyhow::Result<()> {
-    let path = path();
-    if let Some(d) = path.parent() {
-        std::fs::create_dir_all(d)?;
+/// Loads preferences from `dir`. Missing file → defaults. An unreadable file
+/// is moved aside (never deleted) and the previous version (`.bak`) is used.
+pub fn load_from(dir: &Path) -> UiPrefs {
+    let main = dir.join("ui-settings.json");
+    match std::fs::read(&main) {
+        Ok(b) => {
+            if let Some(p) = parse(&b) {
+                return p;
+            }
+            let stamp = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            let _ = std::fs::rename(
+                &main,
+                dir.join(format!("ui-settings.unreadable-{stamp}.json")),
+            );
+            std::fs::read(dir.join("ui-settings.json.bak"))
+                .ok()
+                .and_then(|b| parse(&b))
+                .unwrap_or_default()
+        }
+        Err(_) => UiPrefs::default(),
     }
-    let tmp = path.with_extension("json.tmp");
-    std::fs::write(&tmp, serde_json::to_vec_pretty(p)?)?;
-    std::fs::rename(tmp, path)?;
+}
+
+pub fn load() -> UiPrefs {
+    load_from(&netra_collector::data_dir())
+}
+
+/// Atomic, durable write: temp file flushed to disk, previous version kept as
+/// `.bak`, then a same-volume rename. A crash leaves the old or the new file.
+pub fn save_to(dir: &Path, p: &UiPrefs) -> anyhow::Result<()> {
+    p.validate().map_err(anyhow::Error::msg)?;
+    let bytes = serde_json::to_vec_pretty(p)?;
+    anyhow::ensure!(bytes.len() <= MAX_BYTES, "preferences too large");
+    std::fs::create_dir_all(dir)?;
+    let (main, tmp, bak) = (
+        dir.join("ui-settings.json"),
+        dir.join("ui-settings.json.tmp"),
+        dir.join("ui-settings.json.bak"),
+    );
+    {
+        let mut f = std::fs::File::create(&tmp)?;
+        f.write_all(&bytes)?;
+        f.sync_all()?;
+    }
+    if main.exists() {
+        std::fs::copy(&main, &bak)?;
+    }
+    std::fs::rename(&tmp, &main)?;
     Ok(())
+}
+
+pub fn save(p: &UiPrefs) -> anyhow::Result<()> {
+    save_to(&netra_collector::data_dir(), p)
 }
 
 /// In-memory copy shared by the tray, window events and commands.
@@ -103,5 +146,44 @@ mod tests {
             .is_err()
         );
         assert!(UiPrefs::default().validate().is_ok());
+    }
+
+    #[test]
+    fn save_keeps_backup_and_corrupt_file_is_quarantined() {
+        let d = std::env::temp_dir().join(format!("netra-prefs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let a = UiPrefs {
+            close_to_tray: false,
+            ..UiPrefs::default()
+        };
+        let b = UiPrefs {
+            startup_page: "network".into(),
+            ..UiPrefs::default()
+        };
+        save_to(&d, &a).unwrap();
+        save_to(&d, &b).unwrap();
+        assert_eq!(load_from(&d), b);
+        std::fs::write(d.join("ui-settings.json"), b"{ not json").unwrap();
+        assert_eq!(load_from(&d), a, "falls back to the previous version");
+        let moved = std::fs::read_dir(&d)
+            .unwrap()
+            .filter_map(|e| e.ok())
+            .any(|e| {
+                e.file_name()
+                    .to_string_lossy()
+                    .starts_with("ui-settings.unreadable-")
+            });
+        assert!(moved, "corrupt file is kept, not deleted");
+        assert!(
+            save_to(
+                &d,
+                &UiPrefs {
+                    startup_page: "x".into(),
+                    ..UiPrefs::default()
+                }
+            )
+            .is_err()
+        );
+        let _ = std::fs::remove_dir_all(d);
     }
 }

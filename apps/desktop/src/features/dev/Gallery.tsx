@@ -100,7 +100,7 @@ export function Gallery() {
             destructive
             onConfirm={() => setConfirmed((n) => n + 1)}
           />
-          <span className="text-[12px] text-fg-3">confirmed {confirmed}×</span>
+          <span className="text-[13px] text-fg-3">confirmed {confirmed}×</span>
         </div>
         <div className="mt-3 flex flex-wrap gap-2">
           <Badge>Neutral</Badge>

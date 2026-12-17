@@ -110,6 +110,19 @@ pub fn spawn(app: AppHandle) {
     std::thread::Builder::new()
         .name("netra-ui-bg".into())
         .spawn(move || {
+            // The user asked Netra to always run with permission to read network
+            // events: while the elevated collector task is not installed, request
+            // it (Windows shows its UAC prompt) every time the app opens. Once
+            // approved, the task starts the collector at each sign-in, no prompt.
+            if !netra_collector::task::installed() {
+                match crate::shell::enable_measurement() {
+                    Ok(v) if v["cancelled"] == true => {
+                        eprintln!("network permission declined; will ask again next start")
+                    }
+                    Ok(_) => {}
+                    Err(e) => eprintln!("network permission request failed: {e:?}"),
+                }
+            }
             let mut last_alert = Store::open_read_only(&netra_collector::default_db())
                 .map(|s| max_alert_id(&s))
                 .unwrap_or(0);
@@ -119,10 +132,13 @@ pub fn spawn(app: AppHandle) {
                     return;
                 }
                 // Supervision: keep monitoring alive while Netra runs.
-                if tick.is_multiple_of(6) && status().is_none() && !EXITING.load(Ordering::SeqCst)
-                    && let Err(e) = crate::commands::start_collector() {
-                        eprintln!("collector restart failed: {e:?}");
-                    }
+                if tick.is_multiple_of(6)
+                    && status().is_none()
+                    && !EXITING.load(Ordering::SeqCst)
+                    && let Err(e) = crate::commands::start_collector()
+                {
+                    eprintln!("collector restart failed: {e:?}");
+                }
                 refresh_tray(&app);
                 if app.state::<Prefs>().get().notify_alerts
                     && let Ok(s) = Store::open_read_only(&netra_collector::default_db())

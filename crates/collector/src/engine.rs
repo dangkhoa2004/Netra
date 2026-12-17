@@ -69,6 +69,7 @@ pub struct Engine {
     backlog: Option<Batch>,
     dropped: u64,
     live: Vec<LiveApp>,
+    ifaces: crate::ifaces::IfaceMeter,
     last_drain: Instant,
     locked: bool,
     suspended: bool,
@@ -109,6 +110,7 @@ impl Engine {
             foreground: None,
             started_at: now_ms(),
             tick: 0,
+            ifaces: Default::default(),
             alert_cfg,
             rate_watch: RateWatch::default(),
         };
@@ -191,6 +193,13 @@ impl Engine {
         self.tick += 1;
         self.sample_usage(now);
         self.drain_network(now);
+        match interfaces::list() {
+            Ok(v) => {
+                let record = !self.network_blocked();
+                self.ifaces.sample(&v, now, record);
+            }
+            Err(e) => tracing::warn!(error = %e, "adapter counters unavailable"),
+        }
         if self.tick.is_multiple_of(CONN_TICKS) {
             self.poll_connections(now);
         }
@@ -362,6 +371,7 @@ impl Engine {
     }
 
     fn flush(&mut self, now: Millis, blocking: bool) {
+        self.pending.interfaces.extend(self.ifaces.drain());
         // Checkpoint the session in progress (updated in place until it closes).
         if let Some(open) = self
             .tracker
@@ -479,6 +489,7 @@ impl Engine {
                     "session_started_at": self.tracker.open().map(|s| s.started_at),
                 })),
                 "apps": self.live,
+                "interfaces": self.ifaces.live,
             }),
             Request::Pause | Request::Resume => {
                 let pause = req == Request::Pause;

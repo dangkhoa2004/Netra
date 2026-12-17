@@ -10,6 +10,7 @@ pub mod config;
 pub mod conntrack;
 pub mod engine;
 pub mod identities;
+pub mod ifaces;
 pub mod ipc;
 pub mod logging;
 pub mod task;

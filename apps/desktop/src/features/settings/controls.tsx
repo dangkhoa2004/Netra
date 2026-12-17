@@ -14,7 +14,7 @@ export function Section({
   return (
     <section className="border-b border-border py-4 last:border-0">
       <h3 className="text-[14px] font-medium">{title}</h3>
-      {description && <p className="mt-0.5 text-[12px] text-fg-3">{description}</p>}
+      {description && <p className="mt-0.5 text-[13px] text-fg-3">{description}</p>}
       <div className="mt-2 flex flex-col">{children}</div>
     </section>
   )
@@ -76,10 +76,10 @@ export function NumberSetting({
   return (
     <label className="flex items-start justify-between gap-4 py-2">
       <span>
-        <span className="block text-[13px]">{label}</span>
-        {description && <span className="block text-[12px] text-fg-3">{description}</span>}
+        <span className="block text-[14px]">{label}</span>
+        {description && <span className="block text-[13px] text-fg-3">{description}</span>}
         {!valid && (
-          <span className="block text-[12px] text-warning">
+          <span className="block text-[13px] text-warning">
             Enter a whole number from {min} to {max}.
           </span>
         )}
@@ -93,9 +93,9 @@ export function NumberSetting({
           onChange={(e) => setDraft(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => e.key === 'Enter' && commit()}
-          className="h-8 w-20 rounded-md border border-border bg-surface px-2 text-right text-[13px] aria-invalid:border-warning"
+          className="h-8 w-20 rounded-md border border-border bg-surface px-2 text-right text-[14px] aria-invalid:border-warning"
         />
-        <span className="w-12 text-[12px] text-fg-3">{unit}</span>
+        <span className="w-12 text-[13px] text-fg-3">{unit}</span>
       </span>
     </label>
   )

@@ -1,10 +1,11 @@
 import { AlertDialog, Dialog as D } from 'radix-ui'
 import type { ReactNode } from 'react'
 import { Button } from './button'
+import { t } from '../../lib/i18n'
 
-const overlay = 'fixed inset-0 z-40 bg-black/55 backdrop-blur-[2px]'
+const overlay = 'animate-fade fixed inset-0 z-40 bg-black/45'
 const panel =
-  'fixed left-1/2 top-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 rounded-card border border-border bg-surface p-5 shadow-2xl shadow-black/40 focus:outline-none'
+  'fixed left-1/2 top-1/2 z-50 w-[min(92vw,460px)] -translate-x-1/2 -translate-y-1/2 glass-strong animate-enter rounded-(--radius-panel) p-6 focus:outline-none'
 
 /**
  * Confirmation for destructive or irreversible actions. Focus starts on
@@ -32,12 +33,12 @@ export function ConfirmDialog({
         <AlertDialog.Overlay className={overlay} />
         <AlertDialog.Content className={panel}>
           <AlertDialog.Title className="text-[15px] font-semibold">{title}</AlertDialog.Title>
-          <AlertDialog.Description className="mt-2 text-[13px] text-fg-2">
+          <AlertDialog.Description className="mt-2 text-[14px] text-fg-2">
             {description}
           </AlertDialog.Description>
           <div className="mt-5 flex justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <Button autoFocus>Cancel</Button>
+              <Button autoFocus>{t('Cancel')}</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
               <Button variant={destructive ? 'danger' : 'primary'} onClick={onConfirm}>

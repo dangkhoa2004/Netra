@@ -1,8 +1,9 @@
 import { cva, type VariantProps } from 'class-variance-authority'
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/cn'
+import { t } from '../../lib/i18n'
 
-const badge = cva('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium', {
+const badge = cva('inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-medium', {
   variants: {
     tone: {
       neutral: 'bg-elevated text-fg-2',
@@ -33,10 +34,10 @@ export function Badge({
 /** Evidence-strength label for measurements (exact / estimated / unavailable). */
 export function EvidenceBadge({ kind }: { kind: 'exact' | 'estimated' | 'inferred' | 'unavailable' }) {
   const map = {
-    exact: { tone: 'success', label: 'Measured' },
-    estimated: { tone: 'warning', label: 'Estimated' },
-    inferred: { tone: 'neutral', label: 'Inferred' },
-    unavailable: { tone: 'neutral', label: 'Not measured' },
+    exact: { tone: 'success', label: t('Measured') },
+    estimated: { tone: 'warning', label: t('Estimated') },
+    inferred: { tone: 'neutral', label: t('Inferred') },
+    unavailable: { tone: 'neutral', label: t('Not measured') },
   } as const
   const m = map[kind]
   return <Badge tone={m.tone}>{m.label}</Badge>

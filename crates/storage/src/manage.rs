@@ -230,7 +230,7 @@ impl Store {
         let tables: &[&str] = match scope {
             ClearScope::Connections => &["dns_observations", "connections"],
             ClearScope::Usage => &["usage_sessions"],
-            ClearScope::Network => &["network_minute", "network_hour"],
+            ClearScope::Network => &["network_minute", "network_hour", "interface_minute"],
             ClearScope::Alerts => &["alerts"],
             ClearScope::All => &[
                 "alerts",
@@ -239,6 +239,7 @@ impl Store {
                 "usage_sessions",
                 "network_minute",
                 "network_hour",
+                "interface_minute",
                 "applications",
             ],
         };

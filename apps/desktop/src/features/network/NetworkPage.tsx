@@ -12,32 +12,42 @@ import { usePageRange, useRangeKey } from '../../hooks/useRange'
 import { formatBytes } from '../../lib/format'
 import { getNetwork, type AppSummary, type Destination } from '../../lib/ipc'
 import { LiveMonitor } from './LiveMonitor'
+import { dateLocale, t } from '../../lib/i18n'
 
 const DESTS: ColumnDef<Destination, unknown>[] = [
   {
     id: 'host',
-    header: 'Observed DNS',
+    header: t('Observed DNS'),
     accessorFn: (d) => d.host?.hostname ?? '',
     cell: (c) => <HostEvidence host={c.row.original.host} />,
     meta: { width: 'minmax(170px,1.5fr)' },
   },
   {
     id: 'ip',
-    header: 'Remote IP',
+    header: t('Remote IP'),
     accessorKey: 'remote_address',
-    cell: (c) => <span className="font-mono text-[12px]">{c.getValue<string>()}</span>,
+    cell: (c) => <span className="font-mono text-[13px]">{c.getValue<string>()}</span>,
     meta: { width: 'minmax(140px,1.2fr)' },
   },
-  { id: 'apps', header: 'Apps', accessorKey: 'apps', meta: { width: '64px', align: 'right' } },
-  { id: 'n', header: 'Connections', accessorKey: 'connections', meta: { width: '104px', align: 'right' } },
+  { id: 'apps', header: t('Apps'), accessorKey: 'apps', meta: { width: '64px', align: 'right' } },
+  { id: 'n', header: t('Connections'), accessorKey: 'connections', meta: { width: '104px', align: 'right' } },
   {
     id: 'last',
-    header: 'Last seen',
+    header: t('Last seen'),
     accessorKey: 'last_seen_at',
-    cell: (c) => formatDistanceToNowStrict(c.getValue<number>(), { addSuffix: true }),
+    cell: (c) => formatDistanceToNowStrict(c.getValue<number>(), { addSuffix: true, locale: dateLocale }),
     meta: { width: '120px', align: 'right' },
   },
 ]
+
+function UpDown({ recv, sent }: { recv: number; sent: number }) {
+  return (
+    <span className="flex flex-col text-[19px] leading-snug">
+      <span>↓ {formatBytes(recv)}</span>
+      <span className="text-fg-2">↑ {formatBytes(sent)}</span>
+    </span>
+  )
+}
 
 function TopList({
   title,
@@ -56,9 +66,9 @@ function TopList({
   return (
     <Card title={title}>
       {rows.length === 0 ? (
-        <EmptyState icon={false}>No measured traffic.</EmptyState>
+        <EmptyState icon={false}>{t('No measured traffic.')}</EmptyState>
       ) : (
-        <ol className="flex flex-col gap-2.5 text-[13px]">
+        <ol className="flex flex-col gap-2.5 text-[14px]">
           {rows.map((a) => (
             <li key={a.application_id} className="flex flex-col gap-1">
               <div className="flex justify-between gap-2">
@@ -97,69 +107,113 @@ export function NetworkPage() {
   const d = q.data?.data
   const tunnels = status.data?.accuracy?.tunnel_interfaces ?? []
   const noBytes = d ? d.bytes_recv + d.bytes_sent === 0 : true
+  const sum = (kind: 'physical' | 'vpn') => {
+    const rows = (d?.interfaces ?? []).filter((i) => i.kind === kind)
+    return {
+      recv: rows.reduce((x, i) => x + i.bytes_recv, 0),
+      sent: rows.reduce((x, i) => x + i.bytes_sent, 0),
+      names: [...new Set(rows.map((i) => i.name))].join(', '),
+    }
+  }
+  const phys = sum('physical')
+  const vpn = sum('vpn')
+  const physNames = phys.names
+  const physSeries = (d?.interface_series ?? []).map((b) => ({
+    start: b.start,
+    end: b.end,
+    active_ms: 0,
+    bytes_recv: b.physical_recv,
+    bytes_sent: b.physical_sent,
+  }))
+  const vpnSeries = (d?.interface_series ?? []).map((b) => ({
+    start: b.start,
+    end: b.end,
+    active_ms: 0,
+    bytes_recv: b.vpn_recv,
+    bytes_sent: b.vpn_sent,
+  }))
 
   return (
     <Page
-      title="Network"
-      description="Payload bytes per application from Windows network events"
+      title={t('Network')}
+      description={t('Default network, VPN and per-app traffic')}
       actions={<DateRangeControl value={selection} onChange={setSelection} />}
     >
       {q.isPending && <LoadingState />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.data && !d && <EmptyState>No data yet. Start the collector from the sidebar.</EmptyState>}
+      {q.data && !d && <EmptyState>{t('No data yet. Start the collector from the sidebar.')}</EmptyState>}
       {d && (
         <>
           <div className="grid grid-cols-2 gap-(--gap) xl:grid-cols-4">
             <Stat
-              label="Download"
-              value={!measuring && noBytes ? 'Not measured' : formatBytes(d.bytes_recv)}
+              label={t('Default network')}
+              value={<UpDown recv={phys.recv} sent={phys.sent} />}
+              sub={physNames || t('Physical adapters (Ethernet, Wi-Fi)')}
             />
-            <Stat label="Upload" value={!measuring && noBytes ? 'Not measured' : formatBytes(d.bytes_sent)} />
             <Stat
-              label="TCP / UDP"
+              label={t('VPN network')}
+              value={vpn.names ? <UpDown recv={vpn.recv} sent={vpn.sent} /> : t('No VPN in this period')}
+              sub={vpn.names || t('Traffic routed through a VPN tunnel')}
+            />
+            <Stat
+              label={t('Measured per app')}
               value={
+                !measuring && noBytes ? t('Not measured') : <UpDown recv={d.bytes_recv} sent={d.bytes_sent} />
+              }
+              sub={
                 d.protocols.length === 0
-                  ? '—'
+                  ? t('Payload bytes by transport')
                   : d.protocols
                       .map((p) => `${p.protocol.toUpperCase()} ${formatBytes(p.bytes_recv + p.bytes_sent)}`)
                       .join(' · ')
               }
-              sub="Payload bytes by transport"
             />
             <Stat
-              label="Accuracy"
-              value={tunnels.length > 0 ? 'Reduced' : measuring ? 'Normal' : 'Limited'}
+              label={t('Accuracy')}
+              value={tunnels.length > 0 ? t('Reduced') : measuring ? t('Normal') : t('Limited')}
               sub={
                 tunnels.length > 0
-                  ? `VPN active: ${tunnels[0]}`
+                  ? t('VPN active: {name}', { name: tunnels[0] ?? '' })
                   : measuring
-                    ? 'Per-app ETW counters active'
-                    : 'Per-app bytes need ETW permission'
+                    ? t('Per-app ETW counters active')
+                    : t('Per-app bytes need ETW permission')
               }
             />
           </div>
           <div className="grid grid-cols-1 gap-(--gap) xl:grid-cols-[2fr_1fr]">
-            <Card title={q.data!.unit === 'hour' ? 'Traffic by hour' : 'Traffic by day'}>
-              <BucketChart buckets={d.series} unit={q.data!.unit} mode="network" />
-            </Card>
+            <div className="flex flex-col gap-(--gap)">
+              <Card title={t('Default network')}>
+                <BucketChart buckets={physSeries} unit={q.data!.unit} mode="network" />
+              </Card>
+              {vpn.names && (
+                <Card title={t('VPN network')}>
+                  <BucketChart buckets={vpnSeries} unit={q.data!.unit} mode="network" />
+                </Card>
+              )}
+            </div>
             <LiveMonitor />
           </div>
           <div className="grid grid-cols-1 gap-(--gap) xl:grid-cols-2">
-            <TopList title="Top apps by download" apps={d.apps} field="bytes_recv" />
-            <TopList title="Top apps by upload" apps={d.apps} field="bytes_sent" />
+            <TopList title={t('Top apps by download')} apps={d.apps} field="bytes_recv" />
+            <TopList title={t('Top apps by upload')} apps={d.apps} field="bytes_sent" />
           </div>
-          <Card title="Top remote destinations">
+          <Card title={t('Top remote destinations')}>
             <DataTable
-              caption="Remote addresses ranked by observed connections"
+              caption={t('Remote addresses ranked by observed connections')}
               columns={DESTS}
               data={d.destinations}
               height={380}
               initialSort={[{ id: 'n', desc: true }]}
-              empty="No remote connections in this period."
+              empty={t('No remote connections in this period.')}
             />
-            <p className="mt-2 text-[11px] text-fg-3">
-              Ranked by connection count — bytes per destination are not measured. Hostnames are DNS evidence,
-              not proof of the content accessed.
+            <p className="mt-2 text-[12px] text-fg-3">
+              {t(
+                t(
+                  t(
+                    'Ranked by connection count — bytes per destination are not measured. Hostnames are DNS evidence, not proof of the content accessed.',
+                  ),
+                ),
+              )}
             </p>
           </Card>
         </>

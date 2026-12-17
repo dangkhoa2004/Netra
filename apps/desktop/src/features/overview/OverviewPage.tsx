@@ -13,6 +13,7 @@ import { NetworkChart } from './NetworkChart'
 import { RecentConnections } from './RecentConnections'
 import { TopApps, TopNetworkApps } from './TopLists'
 import { UsageTimeline } from './UsageTimeline'
+import { t } from '../../lib/i18n'
 
 export function OverviewPage() {
   const selection = useUi((s) => s.overviewRange)
@@ -31,15 +32,15 @@ export function OverviewPage() {
 
   return (
     <Page
-      title="Overview"
-      description="What happened on this computer"
+      title={t('Overview')}
+      description={t('What happened on this computer')}
       actions={<DateRangeControl value={selection} onChange={setSelection} />}
     >
       <AccuracyNotice status={status.data} />
       {query.isPending && <LoadingState />}
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && !query.data.data.db_available && (
-        <div className="rounded-card border border-border bg-surface p-6 text-fg-2">
+        <div className="glass rounded-card p-6 text-fg-2">
           No data yet. Start the collector from the sidebar; activity appears here within a few seconds.
         </div>
       )}

@@ -3,6 +3,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { formatBytes, formatDuration } from '../../lib/format'
 import type { Bucket } from '../../lib/ipc'
 import { EmptyState } from '../ui/states'
+import { dateLocale, t } from '../../lib/i18n'
 
 const tooltipStyle = {
   background: 'var(--color-elevated)',
@@ -31,7 +32,7 @@ export function BucketChart({
   if (total === 0)
     return (
       <EmptyState>
-        {mode === 'usage' ? 'No active use in this period.' : 'No measured traffic in this period.'}
+        {mode === 'usage' ? t('No active use in this period.') : t('No measured traffic in this period.')}
       </EmptyState>
     )
 
@@ -44,12 +45,12 @@ export function BucketChart({
 
   return (
     <div>
-      <p className="mb-2 text-[12px] text-fg-3">
+      <p className="mb-2 text-[13px] text-fg-3">
         {mode === 'usage'
-          ? `Total ${formatDuration(total)}`
+          ? t('Total {v}', { v: formatDuration(total) })
           : `↓ ${formatBytes(buckets.reduce((s, b) => s + b.bytes_recv, 0))} · ↑ ${formatBytes(buckets.reduce((s, b) => s + b.bytes_sent, 0))}`}
         {peak &&
-          ` · busiest ${unit === 'hour' ? 'hour' : 'day'}: ${format(peak.start, unit === 'hour' ? 'HH:mm' : 'EEE MMM d')}`}
+          ` · busiest ${unit === 'hour' ? 'hour' : 'day'}: ${format(peak.start, unit === 'hour' ? 'HH:mm' : 'EEE MMM d', { locale: dateLocale })}`}
       </p>
       <div style={{ height }} aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
@@ -57,7 +58,7 @@ export function BucketChart({
             <CartesianGrid stroke="var(--color-border)" strokeDasharray="3 3" vertical={false} />
             <XAxis
               dataKey="start"
-              tickFormatter={(t: number) => format(t, fmt)}
+              tickFormatter={(t: number) => format(t, fmt, { locale: dateLocale })}
               stroke="var(--color-fg-3)"
               fontSize={11}
               minTickGap={16}
@@ -71,11 +72,13 @@ export function BucketChart({
             <Tooltip
               contentStyle={tooltipStyle}
               cursor={{ fill: 'var(--color-elevated)' }}
-              labelFormatter={(t) => format(Number(t), unit === 'hour' ? 'MMM d, HH:mm' : 'EEE, MMM d')}
+              labelFormatter={(t) =>
+                format(Number(t), unit === 'hour' ? 'MMM d, HH:mm' : 'EEE, MMM d', { locale: dateLocale })
+              }
               formatter={(v, name) =>
                 mode === 'usage'
-                  ? [formatDuration(Number(v) * 60_000), 'Active']
-                  : [formatBytes(Number(v)), name === 'bytes_recv' ? 'Download' : 'Upload']
+                  ? [formatDuration(Number(v) * 60_000), t('Active')]
+                  : [formatBytes(Number(v)), name === 'bytes_recv' ? t('Download') : t('Upload')]
               }
             />
             {mode === 'usage' ? (

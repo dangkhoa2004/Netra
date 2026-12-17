@@ -5,6 +5,7 @@ import { ConfirmDialog } from '../../components/ui/dialog'
 import { useCollectorStatus } from '../../hooks/useCollector'
 import { disableNetworkMeasurement, enableNetworkMeasurement, getNetworkPermission } from '../../lib/ipc'
 import { Section } from './controls'
+import { t } from '../../lib/i18n'
 
 export function NetworkPermission() {
   const qc = useQueryClient()
@@ -23,20 +24,28 @@ export function NetworkPermission() {
 
   return (
     <Section
-      title="Per-app network measurement"
-      description="Download/upload per application, live rates and DNS evidence come from Windows network events, which Windows only lets administrators read."
+      title={t('Per-app network measurement')}
+      description={t(
+        t(
+          t(
+            'Download/upload per application, live rates and DNS evidence come from Windows network events, which Windows only lets administrators read.',
+          ),
+        ),
+      )}
     >
-      <div className="flex items-start gap-3 py-2 text-[13px]">
+      <div className="flex items-start gap-3 py-2 text-[14px]">
         <ShieldCheck size={18} className={active ? 'mt-0.5 text-success' : 'mt-0.5 text-fg-3'} aria-hidden />
         <div className="flex-1">
           <p>
             Status:{' '}
-            <strong>{active ? 'Active' : installed ? 'Enabled — collector starting' : 'Not enabled'}</strong>
+            <strong>
+              {active ? t('Active') : installed ? t('Enabled — collector starting') : t('Not enabled')}
+            </strong>
           </p>
           <p className="mt-1 text-fg-3">
-            Enabling registers a Windows scheduled task that runs only Netra's collector with administrator
-            rights when you sign in. This window stays a normal app. Windows will ask for permission once. You
-            can disable it here at any time.
+            {t(
+              "Enabling registers a Windows scheduled task that runs only Netra's collector with administrator rights when you sign in. This window stays a normal app. Windows will ask for permission once. You can disable it here at any time.",
+            )}
           </p>
           {enable.data?.cancelled && (
             <p className="mt-1 text-warning">Permission was not granted; nothing changed.</p>
@@ -47,17 +56,23 @@ export function NetworkPermission() {
           <ConfirmDialog
             trigger={
               <Button size="sm" disabled={busy}>
-                Disable
+                {t('Disable')}
               </Button>
             }
-            title="Disable per-app network measurement?"
-            description="Removes the scheduled task (Windows asks for permission). Usage time and connections keep being recorded; per-app traffic and DNS evidence stop."
-            confirmLabel="Disable"
+            title={t('Disable per-app network measurement?')}
+            description={t(
+              t(
+                t(
+                  'Removes the scheduled task (Windows asks for permission). Usage time and connections keep being recorded; per-app traffic and DNS evidence stop.',
+                ),
+              ),
+            )}
+            confirmLabel={t('Disable')}
             onConfirm={() => disable.mutate()}
           />
         ) : (
           <Button size="sm" variant="primary" disabled={busy} onClick={() => enable.mutate()}>
-            {busy ? 'Waiting for Windows…' : 'Enable…'}
+            {busy ? t('Waiting for Windows…') : t('Enable…')}
           </Button>
         )}
       </div>

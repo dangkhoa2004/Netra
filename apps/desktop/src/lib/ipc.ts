@@ -100,6 +100,18 @@ export const LiveSchema = z.object({
       }),
     )
     .optional(),
+  /** Per-adapter rates (no elevation needed). Physical and VPN overlap. */
+  interfaces: z
+    .array(
+      z.object({
+        key: z.string(),
+        name: z.string(),
+        kind: z.enum(['physical', 'vpn']),
+        down_bps: z.number(),
+        up_bps: z.number(),
+      }),
+    )
+    .optional(),
 })
 export type Live = z.infer<typeof LiveSchema>
 
@@ -140,6 +152,17 @@ const ConnectionSchema = z.object({
 })
 export type ConnectionView = z.infer<typeof ConnectionSchema>
 
+/** Adapter totals over a range. kind 'physical' carries all traffic (VPN
+    included, encrypted); 'vpn' is the traffic routed through the tunnel. */
+export const InterfaceTotalSchema = z.object({
+  iface_key: z.string(),
+  name: z.string(),
+  kind: z.enum(['physical', 'vpn']),
+  bytes_sent: z.number(),
+  bytes_recv: z.number(),
+})
+export type InterfaceTotal = z.infer<typeof InterfaceTotalSchema>
+
 export const OverviewSchema = z.object({
   db_available: z.boolean(),
   total_active_ms: z.number(),
@@ -153,6 +176,7 @@ export const OverviewSchema = z.object({
   ),
   connection_count: z.number(),
   recent_connections: z.array(ConnectionSchema),
+  interfaces: z.array(InterfaceTotalSchema),
 })
 export type Overview = z.infer<typeof OverviewSchema>
 
@@ -247,6 +271,17 @@ const NetworkPageSchema = z.object({
   protocols: z.array(ProtocolTotalSchema),
   destinations: z.array(DestinationSchema),
   recent: z.array(ConnectionSchema),
+  interfaces: z.array(InterfaceTotalSchema),
+  interface_series: z.array(
+    z.object({
+      start: z.number(),
+      end: z.number(),
+      physical_sent: z.number(),
+      physical_recv: z.number(),
+      vpn_sent: z.number(),
+      vpn_recv: z.number(),
+    }),
+  ),
 })
 export type NetworkPage = z.infer<typeof NetworkPageSchema>
 

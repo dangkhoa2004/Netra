@@ -1,3 +1,4 @@
+import { t } from './i18n'
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const
 
 /** Binary units (1 KB = 1024 B), matching Windows Explorer. */
@@ -35,20 +36,20 @@ export function formatEndpoint(address: string, port: number): string {
 }
 
 const TCP_STATES: Record<number, string> = {
-  1: 'Closed',
-  2: 'Listen',
-  3: 'SYN sent',
-  4: 'SYN received',
-  5: 'Established',
-  6: 'FIN wait 1',
-  7: 'FIN wait 2',
-  8: 'Close wait',
-  9: 'Closing',
-  10: 'Last ACK',
-  11: 'Time wait',
-  12: 'Delete TCB',
+  1: t('Closed'),
+  2: t('Listen'),
+  3: t('SYN sent'),
+  4: t('SYN received'),
+  5: t('Established'),
+  6: t('FIN wait 1'),
+  7: t('FIN wait 2'),
+  8: t('Close wait'),
+  9: t('Closing'),
+  10: t('Last ACK'),
+  11: t('Time wait'),
+  12: t('Delete TCB'),
 }
 
 export function tcpStateLabel(state: number): string {
-  return TCP_STATES[state] ?? 'Unknown'
+  return TCP_STATES[state] ?? t('Unknown')
 }

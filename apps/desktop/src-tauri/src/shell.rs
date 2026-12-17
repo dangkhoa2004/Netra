@@ -101,6 +101,11 @@ pub fn network_permission() -> Value {
 /// running (unelevated) collector with it.
 #[tauri::command(async)]
 pub fn enable_network_measurement() -> CmdResult<Value> {
+    enable_measurement()
+}
+
+/// Shared by the Settings button and the automatic request at start-up.
+pub fn enable_measurement() -> CmdResult<Value> {
     let exe = collector_exe()?;
     match winint::run_elevated(&exe, "install-task").map_err(|e| CmdError::new("elevation", e))? {
         Elevated::Cancelled => return Ok(json!({ "ok": false, "cancelled": true })),

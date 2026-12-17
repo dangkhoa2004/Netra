@@ -9,9 +9,10 @@ const MIGRATIONS: &[(i64, &str)] = &[
         include_str!("../../../migrations/0002_session_checkpoints.sql"),
     ),
     (3, include_str!("../../../migrations/0003_alerts.sql")),
+    (4, include_str!("../../../migrations/0004_interfaces.sql")),
 ];
 
-pub const LATEST: i64 = 3;
+pub const LATEST: i64 = 4;
 
 pub fn run(conn: &mut Connection) -> anyhow::Result<()> {
     conn.execute_batch(

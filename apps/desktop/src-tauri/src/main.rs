@@ -26,7 +26,9 @@ fn main() {
         }))
         .plugin(
             tauri_plugin_window_state::Builder::default()
-                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE)
+                // Never restore VISIBLE (tray/start-minimized decide) or DECORATIONS
+                // (the custom title bar requires the OS frame to stay off).
+                .with_state_flags(StateFlags::all() - StateFlags::VISIBLE - StateFlags::DECORATIONS)
                 .build(),
         )
         .plugin(tauri_plugin_notification::init())

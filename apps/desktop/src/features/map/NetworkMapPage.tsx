@@ -11,23 +11,24 @@ import { EmptyState, ErrorState, LoadingState } from '../../components/ui/states
 import { usePageRange, useRangeKey } from '../../hooks/useRange'
 import { buildGraph, neighbours, type GNode, type Graph } from '../../lib/graph'
 import { getNetworkMap, type MapApp } from '../../lib/ipc'
+import { t } from '../../lib/i18n'
 
 type View = 'graph' | 'list'
 
 function Legend() {
   return (
-    <div className="flex flex-wrap gap-4 text-[12px] text-fg-3">
+    <div className="flex flex-wrap gap-4 text-[13px] text-fg-3">
       <span className="flex items-center gap-1.5">
         <svg width="28" height="6" aria-hidden>
           <line x1="0" y1="3" x2="28" y2="3" stroke="var(--color-primary)" strokeWidth="2" />
         </svg>
-        Observed connection
+        {t('Observed connection')}
       </span>
       <span className="flex items-center gap-1.5">
         <svg width="28" height="6" aria-hidden>
           <line x1="0" y1="3" x2="28" y2="3" stroke="var(--color-fg-2)" strokeWidth="1.5" />
         </svg>
-        DNS lookup by the same app
+        {t('DNS lookup by the same app')}
       </span>
       <span className="flex items-center gap-1.5">
         <svg width="28" height="6" aria-hidden>
@@ -41,7 +42,7 @@ function Legend() {
             strokeDasharray="4 3"
           />
         </svg>
-        DNS lookup by another process (inferred)
+        {t('DNS lookup by another process (inferred)')}
       </span>
     </div>
   )
@@ -97,15 +98,15 @@ function GraphView({
   return (
     <div className="relative">
       <div className="absolute top-2 right-2 z-10 flex gap-1">
-        <Button size="icon-sm" aria-label="Zoom in" onClick={() => zoom(1 / 1.3)}>
+        <Button size="icon-sm" aria-label={t('Zoom in')} onClick={() => zoom(1 / 1.3)}>
           <Plus size={14} />
         </Button>
-        <Button size="icon-sm" aria-label="Zoom out" onClick={() => zoom(1.3)}>
+        <Button size="icon-sm" aria-label={t('Zoom out')} onClick={() => zoom(1.3)}>
           <Minus size={14} />
         </Button>
         <Button
           size="icon-sm"
-          aria-label="Fit"
+          aria-label={t('Fit')}
           onClick={() => setVb({ x: 0, y: 0, w: g.width, h: Math.min(g.height, 900) })}
         >
           <Maximize2 size={14} />
@@ -199,20 +200,20 @@ function GraphView({
 function Details({ node, apps }: { node: GNode | null; apps: MapApp[] }) {
   if (!node)
     return (
-      <p className="text-[13px] text-fg-3">
+      <p className="text-[14px] text-fg-3">
         Hover to highlight relationships; click a node for details. Drag to pan, scroll to zoom.
       </p>
     )
   if (node.kind === 'app') {
     const a = apps.find((x) => x.application_id === node.appId)
     return (
-      <div className="text-[13px]">
+      <div className="text-[14px]">
         <div className="font-medium">{node.label}</div>
         <div className="text-fg-3">
           {a?.connections} connections · {a?.destinations.length} addresses shown
         </div>
         <Link to={`/applications/${node.appId}`} className="text-primary hover:underline">
-          Open application details
+          {t('Open application details')}
         </Link>
       </div>
     )
@@ -222,7 +223,7 @@ function Details({ node, apps }: { node: GNode | null; apps: MapApp[] }) {
       a.destinations.filter((d) => d.remote_address === node.label).map((d) => ({ a, d })),
     )
     return (
-      <div className="flex flex-col gap-1 text-[13px]">
+      <div className="flex flex-col gap-1 text-[14px]">
         <div className="font-mono">{node.label}</div>
         {users.map(({ a, d }) => (
           <div key={a.application_id} className="flex flex-col">
@@ -236,11 +237,16 @@ function Details({ node, apps }: { node: GNode | null; apps: MapApp[] }) {
     )
   }
   return (
-    <div className="text-[13px]">
+    <div className="text-[14px]">
       <div className="font-medium">{node.label}</div>
       <p className="text-fg-3">
-        Host name from DNS lookups observed on this PC. It indicates which name resolved to these addresses,
-        not proof of what content was accessed.
+        {t(
+          t(
+            t(
+              'Host name from DNS lookups observed on this PC. It indicates which name resolved to these addresses, not proof of what content was accessed.',
+            ),
+          ),
+        )}
       </p>
     </div>
   )
@@ -248,7 +254,7 @@ function Details({ node, apps }: { node: GNode | null; apps: MapApp[] }) {
 
 function ListView({ apps }: { apps: MapApp[] }) {
   return (
-    <ul className="flex flex-col gap-3 text-[13px]">
+    <ul className="flex flex-col gap-3 text-[14px]">
       {apps.map((a) => (
         <li key={a.application_id}>
           <Link to={`/applications/${a.application_id}`} className="font-medium hover:text-primary">
@@ -257,13 +263,13 @@ function ListView({ apps }: { apps: MapApp[] }) {
           <ul className="mt-1 ml-4 flex flex-col gap-0.5">
             {a.destinations.map((d) => (
               <li key={d.remote_address} className="flex flex-wrap gap-x-3">
-                <span className="font-mono text-[12px]">{d.remote_address}</span>
+                <span className="font-mono text-[13px]">{d.remote_address}</span>
                 <span className="text-fg-3">
                   ports {d.ports.join(', ')} · {d.connections}×
                 </span>
                 {d.host && (
                   <span className="text-fg-2">
-                    {d.host.hostname} ({d.host.same_app ? 'DNS by this app' : 'DNS by another process'})
+                    {d.host.hostname} ({d.host.same_app ? t('DNS by this app') : t('DNS by another process')})
                   </span>
                 )}
               </li>
@@ -304,15 +310,15 @@ export function NetworkMapPage() {
 
   return (
     <Page
-      title="Network Map"
-      description="Which applications were observed connecting to which addresses"
+      title={t('Network Map')}
+      description={t('Which applications were observed connecting to which addresses')}
       actions={<DateRangeControl value={selection} onChange={setSelection} />}
     >
       <Card
         aside={
           <div className="flex flex-wrap items-center gap-2">
             <label className="relative">
-              <span className="sr-only">Filter map</span>
+              <span className="sr-only">{t('Filter map')}</span>
               <Search
                 size={14}
                 className="absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3"
@@ -321,31 +327,31 @@ export function NetworkMapPage() {
               <input
                 value={filter}
                 onChange={(e) => setFilter(e.target.value)}
-                placeholder="App, IP or host"
-                className="h-8 w-48 rounded-md border border-border bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-3"
+                placeholder={t('App, IP or host')}
+                className="h-8 w-48 rounded-md border border-border bg-surface pr-2 pl-8 text-[14px] placeholder:text-fg-3"
               />
             </label>
             <Select
-              label="Applications"
+              label={t('Applications')}
               value={maxApps}
               onChange={setMaxApps}
               className="w-28"
               options={['10', '15', '25', '40'].map((v) => ({ value: v, label: `${v} apps` }))}
             />
             <Select
-              label="Addresses per app"
+              label={t('Addresses per app')}
               value={maxDest}
               onChange={setMaxDest}
               className="w-32"
               options={['6', '12', '20', '30'].map((v) => ({ value: v, label: `${v} per app` }))}
             />
             <Segmented<View>
-              label="View"
+              label={t('View')}
               value={view}
               onChange={setView}
               options={[
-                { value: 'graph', label: 'Graph' },
-                { value: 'list', label: 'List' },
+                { value: 'graph', label: t('Graph') },
+                { value: 'list', label: t('List') },
               ]}
             />
           </div>

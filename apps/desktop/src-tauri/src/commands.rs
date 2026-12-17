@@ -171,6 +171,7 @@ pub struct Overview {
     pub network_series: Vec<NetworkPoint>,
     pub connection_count: i64,
     pub recent_connections: Vec<ConnectionView>,
+    pub interfaces: Vec<netra_storage::InterfaceTotal>,
 }
 
 #[tauri::command(async)]
@@ -200,6 +201,7 @@ pub fn overview(db: tauri::State<'_, Db>, range: Range, bucket_ms: i64) -> CmdRe
             network_series: s.network_series(r.from, r.to, bucket_ms)?,
             connection_count: s.count_connections(r.from, r.to)?,
             recent_connections: s.recent_connections(12)?,
+            interfaces: s.interface_totals(r.from, r.to)?,
         })
     })?;
     Ok(data.unwrap_or(Overview {
@@ -213,6 +215,7 @@ pub fn overview(db: tauri::State<'_, Db>, range: Range, bucket_ms: i64) -> CmdRe
         network_series: vec![],
         connection_count: 0,
         recent_connections: vec![],
+        interfaces: vec![],
     }))
 }
 

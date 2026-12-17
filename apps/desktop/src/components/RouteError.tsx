@@ -1,11 +1,12 @@
 import { useRouteError } from 'react-router'
+import { t } from '../lib/i18n'
 
 export function RouteError() {
   const err = useRouteError()
-  const message = err instanceof Error ? err.message : 'Unknown error'
+  const message = err instanceof Error ? err.message : t('Unknown error')
   return (
-    <div role="alert" className="m-8 rounded-card border border-danger/40 bg-surface p-6">
-      <h1 className="mb-2 text-lg font-semibold text-danger">Something went wrong</h1>
+    <div role="alert" className="m-8 glass rounded-card border-danger/40 p-6">
+      <h1 className="mb-2 text-lg font-semibold text-danger">{t('Something went wrong')}</h1>
       <p className="mb-4 text-fg-2">{message}</p>
       <button
         type="button"

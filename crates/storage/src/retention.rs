@@ -77,6 +77,11 @@ impl Store {
         del("DELETE FROM network_hour WHERE (application_id, bucket_start, protocol) IN
              (SELECT application_id, bucket_start, protocol FROM network_hour WHERE bucket_start < ?1 LIMIT ?2)",
             now - r.hour_network_days * DAY)?;
+        // Adapter totals are small (one row per adapter per minute) and are
+        // kept as long as hourly app traffic.
+        del("DELETE FROM interface_minute WHERE (iface_key, bucket_start) IN
+             (SELECT iface_key, bucket_start FROM interface_minute WHERE bucket_start < ?1 LIMIT ?2)",
+            now - r.hour_network_days * DAY)?;
         del(
             "DELETE FROM connections WHERE id IN (SELECT id FROM connections WHERE last_seen_at < ?1 LIMIT ?2)",
             now - r.connection_days * DAY,

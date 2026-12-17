@@ -26,7 +26,7 @@ export function Select<V extends string>({
       <S.Trigger
         aria-label={label}
         className={cn(
-          'inline-flex h-8 items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 text-[13px] hover:bg-elevated',
+          'inline-flex h-8 items-center justify-between gap-2 rounded-md border border-border bg-surface px-2.5 text-[14px] hover:bg-elevated',
           className,
         )}
       >
@@ -39,14 +39,14 @@ export function Select<V extends string>({
         <S.Content
           position="popper"
           sideOffset={4}
-          className="z-50 min-w-(--radix-select-trigger-width) rounded-md border border-border bg-elevated p-1 shadow-xl shadow-black/30"
+          className="glass-strong animate-enter z-50 min-w-(--radix-select-trigger-width) rounded-lg p-1"
         >
           <S.Viewport>
             {options.map((o) => (
               <S.Item
                 key={o.value}
                 value={o.value}
-                className="flex h-8 cursor-default items-center justify-between gap-3 rounded px-2 text-[13px] outline-none data-highlighted:bg-border/60"
+                className="flex h-8 cursor-default items-center justify-between gap-3 rounded px-2 text-[14px] outline-none data-highlighted:bg-border/60"
               >
                 <S.ItemText>{o.label}</S.ItemText>
                 <S.ItemIndicator>
@@ -77,8 +77,8 @@ export function Switch({
   return (
     <label className="flex items-start justify-between gap-4 py-2">
       <span>
-        <span className="block text-[13px]">{label}</span>
-        {description && <span className="block text-[12px] text-fg-3">{description}</span>}
+        <span className="block text-[14px]">{label}</span>
+        {description && <span className="block text-[13px] text-fg-3">{description}</span>}
       </span>
       <Sw.Root
         checked={checked}
@@ -110,13 +110,13 @@ export function Segmented<V extends string>({
       value={value}
       onValueChange={(v) => v && onChange(v as V)}
       aria-label={label}
-      className="inline-flex rounded-lg border border-border bg-surface p-0.5"
+      className="inline-flex rounded-full border border-border bg-surface p-0.5"
     >
       {options.map((o) => (
         <ToggleGroup.Item
           key={o.value}
           value={o.value}
-          className="rounded-md px-3 py-1 text-[13px] text-fg-2 hover:text-fg data-[state=on]:bg-elevated data-[state=on]:text-fg"
+          className="rounded-full px-3.5 py-1 text-[14px] text-fg-2 hover:text-fg data-[state=on]:glass-pill data-[state=on]:font-semibold data-[state=on]:text-fg"
         >
           {o.label}
         </ToggleGroup.Item>
@@ -143,7 +143,7 @@ export function Tabs<V extends string>({
           <T.Trigger
             key={t.value}
             value={t.value}
-            className="-mb-px border-b-2 border-transparent px-3 py-2 text-[13px] text-fg-2 hover:text-fg data-[state=active]:border-primary data-[state=active]:text-fg"
+            className="-mb-px border-b-2 border-transparent px-3 py-2 text-[14px] text-fg-2 hover:text-fg data-[state=active]:border-primary data-[state=active]:text-fg"
           >
             {t.label}
           </T.Trigger>

@@ -280,3 +280,83 @@ mod tests {
         assert!(check_edges(&[0, 5]).is_ok());
     }
 }
+
+/// Bytes of one network adapter over a range (adapter counters, no elevation).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct InterfaceTotal {
+    pub iface_key: String,
+    pub name: String,
+    /// "physical" | "vpn"
+    pub kind: String,
+    pub bytes_sent: i64,
+    pub bytes_recv: i64,
+}
+
+/// Adapter bytes per bucket, physical and VPN kept apart (they overlap).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct InterfaceBucket {
+    pub start: Millis,
+    pub end: Millis,
+    pub physical_sent: i64,
+    pub physical_recv: i64,
+    pub vpn_sent: i64,
+    pub vpn_recv: i64,
+}
+
+impl Store {
+    pub fn interface_totals(
+        &self,
+        from: Millis,
+        to: Millis,
+    ) -> anyhow::Result<Vec<InterfaceTotal>> {
+        let mut st = self.conn.prepare_cached(
+            "SELECT iface_key,
+                    (SELECT name FROM interface_minute l WHERE l.iface_key = m.iface_key ORDER BY bucket_start DESC LIMIT 1),
+                    kind, SUM(bytes_sent), SUM(bytes_recv)
+             FROM interface_minute m WHERE bucket_start >= ?1 AND bucket_start < ?2
+             GROUP BY iface_key, kind ORDER BY kind, SUM(bytes_recv) + SUM(bytes_sent) DESC",
+        )?;
+        let rows = st.query_map(params![from, to], |r| {
+            Ok(InterfaceTotal {
+                iface_key: r.get(0)?,
+                name: r.get(1)?,
+                kind: r.get(2)?,
+                bytes_sent: r.get(3)?,
+                bytes_recv: r.get(4)?,
+            })
+        })?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    pub fn interface_series(&self, edges: &[Millis]) -> anyhow::Result<Vec<InterfaceBucket>> {
+        check_edges(edges)?;
+        let (from, to) = (edges[0], edges[edges.len() - 1]);
+        let mut out: Vec<InterfaceBucket> = edges
+            .windows(2)
+            .map(|w| InterfaceBucket {
+                start: w[0],
+                end: w[1],
+                ..Default::default()
+            })
+            .collect();
+        let mut st = self.conn.prepare_cached(
+            "SELECT bucket_start, kind, SUM(bytes_sent), SUM(bytes_recv) FROM interface_minute
+             WHERE bucket_start >= ?1 AND bucket_start < ?2 GROUP BY bucket_start, kind",
+        )?;
+        let mut rows = st.query(params![from, to])?;
+        while let Some(r) = rows.next()? {
+            if let Some(i) = bucket_of(edges, r.get(0)?) {
+                let (s, v): (i64, i64) = (r.get(2)?, r.get(3)?);
+                let b = &mut out[i];
+                if r.get::<_, String>(1)? == "vpn" {
+                    b.vpn_sent += s;
+                    b.vpn_recv += v;
+                } else {
+                    b.physical_sent += s;
+                    b.physical_recv += v;
+                }
+            }
+        }
+        Ok(out)
+    }
+}

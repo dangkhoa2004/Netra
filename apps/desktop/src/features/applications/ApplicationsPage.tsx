@@ -13,6 +13,7 @@ import { useCollectorStatus } from '../../hooks/useCollector'
 import { usePageRange, useRangeKey } from '../../hooks/useRange'
 import { formatBytes, formatDuration } from '../../lib/format'
 import { getApplications, type AppSummary } from '../../lib/ipc'
+import { dateLocale, t } from '../../lib/i18n'
 
 type Filter = 'all' | 'used' | 'network'
 
@@ -33,20 +34,20 @@ export function ApplicationsPage() {
     () => [
       {
         id: 'name',
-        header: 'Application',
+        header: t('Application'),
         accessorKey: 'display_name',
         cell: (c) => (
           <span className="flex min-w-0 items-center gap-2">
             <span className="truncate">{c.getValue<string>()}</span>
-            {c.row.original.is_tunnel && <Badge tone="warning">VPN transport</Badge>}
-            <span className="truncate text-[12px] text-fg-3">{c.row.original.exe_name}</span>
+            {c.row.original.is_tunnel && <Badge tone="warning">{t('VPN transport')}</Badge>}
+            <span className="truncate text-[13px] text-fg-3">{c.row.original.exe_name}</span>
           </span>
         ),
         meta: { width: 'minmax(220px,2fr)' },
       },
       {
         id: 'active',
-        header: 'Active time',
+        header: t('Active time'),
         accessorKey: 'active_ms',
         cell: (c) =>
           c.getValue<number>() > 0 ? (
@@ -58,7 +59,7 @@ export function ApplicationsPage() {
       },
       {
         id: 'down',
-        header: 'Download',
+        header: t('Download'),
         accessorKey: 'bytes_recv',
         cell: (c) =>
           bytesMeasured || c.getValue<number>() > 0 ? (
@@ -70,7 +71,7 @@ export function ApplicationsPage() {
       },
       {
         id: 'up',
-        header: 'Upload',
+        header: t('Upload'),
         accessorKey: 'bytes_sent',
         cell: (c) =>
           bytesMeasured || c.getValue<number>() > 0 ? (
@@ -82,16 +83,18 @@ export function ApplicationsPage() {
       },
       {
         id: 'conns',
-        header: 'Connections',
+        header: t('Connections'),
         accessorKey: 'connections',
         meta: { align: 'right', width: '110px' },
       },
       {
         id: 'last',
-        header: 'Last activity',
+        header: t('Last activity'),
         accessorFn: (a) => a.last_activity_at ?? 0,
         cell: (c) =>
-          c.getValue<number>() ? formatDistanceToNowStrict(c.getValue<number>(), { addSuffix: true }) : '—',
+          c.getValue<number>()
+            ? formatDistanceToNowStrict(c.getValue<number>(), { addSuffix: true, locale: dateLocale })
+            : '—',
         meta: { align: 'right', width: '130px' },
       },
     ],
@@ -110,30 +113,30 @@ export function ApplicationsPage() {
 
   return (
     <Page
-      title="Applications"
-      description="Processes grouped by executable"
+      title={t('Applications')}
+      description={t('Processes grouped by executable')}
       actions={<DateRangeControl value={selection} onChange={setSelection} />}
     >
       {q.isPending && <LoadingState rows={1} />}
       {q.isError && <ErrorState error={q.error} onRetry={() => void q.refetch()} />}
-      {q.data === null && <EmptyState>No data yet. Start the collector from the sidebar.</EmptyState>}
+      {q.data === null && <EmptyState>{t('No data yet. Start the collector from the sidebar.')}</EmptyState>}
       {q.data && (
         <Card
           title={`${rows.length} of ${q.data.length} applications`}
           aside={
             <div className="flex items-center gap-2">
               <Segmented<Filter>
-                label="Filter"
+                label={t('Filter')}
                 value={filter}
                 onChange={setFilter}
                 options={[
-                  { value: 'all', label: 'All' },
-                  { value: 'used', label: 'Used' },
-                  { value: 'network', label: 'Network' },
+                  { value: 'all', label: t('All') },
+                  { value: 'used', label: t('Used') },
+                  { value: 'network', label: t('Network') },
                 ]}
               />
               <label className="relative">
-                <span className="sr-only">Search applications</span>
+                <span className="sr-only">{t('Search applications')}</span>
                 <Search
                   size={14}
                   className="absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3"
@@ -142,26 +145,26 @@ export function ApplicationsPage() {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search name or .exe"
-                  className="h-8 w-56 rounded-md border border-border bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-3"
+                  placeholder={t('Search name or .exe')}
+                  className="h-8 w-56 rounded-md border border-border bg-surface pr-2 pl-8 text-[14px] placeholder:text-fg-3"
                 />
               </label>
             </div>
           }
         >
           {!bytesMeasured && (
-            <p className="mb-2 text-[12px] text-fg-3">
+            <p className="mb-2 text-[13px] text-fg-3">
               n/m = not measured: per-app traffic needs ETW permission.
             </p>
           )}
           <DataTable
-            caption="Applications"
+            caption={t('Applications')}
             columns={columns}
             data={rows}
             height={560}
             initialSort={[{ id: 'active', desc: true }]}
             onRowClick={(a) => void nav(`/applications/${a.application_id}`)}
-            empty="No applications match."
+            empty={t('No applications match.')}
           />
         </Card>
       )}

@@ -49,17 +49,31 @@ pub struct DnsRecord {
     pub observed_at: Millis,
 }
 
+/// Byte delta of one network adapter since the previous sample.
+#[derive(Debug, Clone)]
+pub struct InterfaceRecord {
+    pub key: String,
+    pub name: String,
+    /// "physical" or "vpn".
+    pub kind: &'static str,
+    pub at: Millis,
+    pub bytes_sent: u64,
+    pub bytes_recv: u64,
+}
+
 #[derive(Debug, Default, Clone)]
 pub struct Batch {
     pub sessions: Vec<SessionRecord>,
     pub network: Vec<NetworkRecord>,
     pub connections: Vec<ConnectionRecord>,
     pub dns: Vec<DnsRecord>,
+    pub interfaces: Vec<InterfaceRecord>,
 }
 
 impl Batch {
     pub fn is_empty(&self) -> bool {
         self.sessions.is_empty()
+            && self.interfaces.is_empty()
             && self.network.is_empty()
             && self.connections.is_empty()
             && self.dns.is_empty()
@@ -71,6 +85,7 @@ impl Batch {
         self.network.append(&mut other.network);
         self.connections.append(&mut other.connections);
         self.dns.append(&mut other.dns);
+        self.interfaces.append(&mut other.interfaces);
     }
 
     /// Drops the lowest-value records first (DNS, then connection refreshes)
@@ -90,7 +105,11 @@ impl Batch {
     }
 
     pub fn len(&self) -> usize {
-        self.sessions.len() + self.network.len() + self.connections.len() + self.dns.len()
+        self.sessions.len()
+            + self.interfaces.len()
+            + self.network.len()
+            + self.connections.len()
+            + self.dns.len()
     }
 }
 
@@ -253,6 +272,29 @@ impl Store {
                     &d.hostname,
                     &d.address,
                     d.observed_at,
+                ))?;
+            }
+        }
+        {
+            let mut st = tx.prepare_cached(
+                "INSERT INTO interface_minute(iface_key, bucket_start, name, kind, bytes_sent, bytes_recv)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+                 ON CONFLICT DO UPDATE SET bytes_sent = bytes_sent + excluded.bytes_sent,
+                                           bytes_recv = bytes_recv + excluded.bytes_recv,
+                                           name = excluded.name",
+            )?;
+            for i in batch
+                .interfaces
+                .iter()
+                .filter(|i| i.bytes_sent + i.bytes_recv > 0)
+            {
+                st.execute((
+                    &i.key,
+                    minute_bucket(i.at),
+                    &i.name,
+                    i.kind,
+                    i.bytes_sent as i64,
+                    i.bytes_recv as i64,
                 ))?;
             }
         }

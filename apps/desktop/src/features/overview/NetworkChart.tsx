@@ -5,6 +5,7 @@ import { EmptyState as Empty } from '../../components/ui/states'
 import { formatBytes } from '../../lib/format'
 import type { Overview } from '../../lib/ipc'
 import type { TimeRange } from '../../lib/range'
+import { dateLocale, t } from '../../lib/i18n'
 
 export function NetworkChart({ points, range }: { points: Overview['network_series']; range: TimeRange }) {
   const span = range.to - range.from
@@ -17,15 +18,16 @@ export function NetworkChart({ points, range }: { points: Overview['network_seri
   )
 
   return (
-    <Card title="Network activity">
+    <Card title={t('Network activity')}>
       {points.length === 0 ? (
-        <Empty>No measured traffic in this period.</Empty>
+        <Empty>{t('No measured traffic in this period.')}</Empty>
       ) : (
         <>
           {/* Text summary for screen readers and quick reading. */}
-          <p className="mb-2 text-[12px] text-fg-3">
+          <p className="mb-2 text-[13px] text-fg-3">
             ↓ {formatBytes(totalDown)} · ↑ {formatBytes(totalUp)}
-            {peak && ` · busiest: ${format(peak.bucket_start, fmt)} (↓ ${formatBytes(peak.bytes_recv)})`}
+            {peak &&
+              ` · busiest: ${format(peak.bucket_start, fmt, { locale: dateLocale })} (↓ ${formatBytes(peak.bytes_recv)})`}
           </p>
           <div className="h-56" aria-hidden>
             <ResponsiveContainer width="100%" height="100%">
@@ -35,7 +37,7 @@ export function NetworkChart({ points, range }: { points: Overview['network_seri
                   dataKey="bucket_start"
                   type="number"
                   domain={[range.from, range.to]}
-                  tickFormatter={(t: number) => format(t, fmt)}
+                  tickFormatter={(t: number) => format(t, fmt, { locale: dateLocale })}
                   stroke="var(--color-fg-3)"
                   fontSize={11}
                 />
@@ -51,10 +53,10 @@ export function NetworkChart({ points, range }: { points: Overview['network_seri
                     border: '1px solid var(--color-border)',
                     borderRadius: 8,
                   }}
-                  labelFormatter={(t) => format(Number(t), 'MMM d, HH:mm')}
+                  labelFormatter={(t) => format(Number(t), 'MMM d, HH:mm', { locale: dateLocale })}
                   formatter={(v, name) => [
                     formatBytes(Number(v)),
-                    name === 'bytes_recv' ? 'Download' : 'Upload',
+                    name === 'bytes_recv' ? t('Download') : t('Upload'),
                   ]}
                 />
                 <Area

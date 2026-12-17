@@ -25,10 +25,10 @@ fn migrates_and_reopens() {
     let path = dir.join("m.db");
     let _ = std::fs::remove_file(&path);
     let s = Store::open(&path).unwrap();
-    assert_eq!(s.schema_version().unwrap(), 3);
+    assert_eq!(s.schema_version().unwrap(), 4);
     drop(s);
     let s = Store::open(&path).unwrap(); // idempotent
-    assert_eq!(s.schema_version().unwrap(), 3);
+    assert_eq!(s.schema_version().unwrap(), 4);
     let mode: String = s
         .conn()
         .query_row("PRAGMA journal_mode", [], |r| r.get(0))
@@ -494,6 +494,7 @@ fn explorer_fixture() -> (Store, AppIdentity, AppIdentity) {
             address: "142.250.1.1".into(),
             observed_at: T0,
         }],
+        interfaces: vec![],
     };
     s.write(&b, T0).unwrap();
     (s, chrome, discord)
@@ -808,4 +809,56 @@ fn retention_reads_settings_with_bounds() {
         (r.connection_days, r.hour_network_days, r.session_days),
         (7, 365, Some(90))
     );
+}
+
+#[test]
+fn interface_minutes_accumulate_and_split_physical_vpn() {
+    let mut s = Store::open_in_memory().unwrap();
+    let rec = |key: &str, kind: &'static str, at, sent, recv| InterfaceRecord {
+        key: key.into(),
+        name: key.into(),
+        kind,
+        at,
+        bytes_sent: sent,
+        bytes_recv: recv,
+    };
+    s.write(
+        &Batch {
+            interfaces: vec![
+                rec("eth", "physical", T0, 10, 100),
+                rec("warp", "vpn", T0, 8, 90),
+            ],
+            ..Default::default()
+        },
+        T0,
+    )
+    .unwrap();
+    s.write(
+        &Batch {
+            interfaces: vec![
+                rec("eth", "physical", T0 + 5_000, 5, 50),
+                rec("eth", "physical", T0 + HOUR, 1, 1),
+            ],
+            ..Default::default()
+        },
+        T0,
+    )
+    .unwrap();
+    let tot = s.interface_totals(T0, T0 + DAY).unwrap();
+    let eth = tot.iter().find(|t| t.iface_key == "eth").unwrap();
+    assert_eq!(
+        (eth.kind.as_str(), eth.bytes_sent, eth.bytes_recv),
+        ("physical", 16, 151)
+    );
+    let series = s.interface_series(&[T0, T0 + HOUR, T0 + 2 * HOUR]).unwrap();
+    assert_eq!(
+        (
+            series[0].physical_recv,
+            series[0].vpn_recv,
+            series[1].physical_recv
+        ),
+        (150, 90, 1)
+    );
+    s.clear(ClearScope::Network).unwrap();
+    assert!(s.interface_totals(0, i64::MAX).unwrap().is_empty());
 }

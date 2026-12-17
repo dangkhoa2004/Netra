@@ -12,6 +12,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useUi } from '../../stores/ui'
 import { cn } from '../../lib/cn'
 import { EmptyState } from './states'
+import { t } from '../../lib/i18n'
 
 export type { ColumnDef }
 
@@ -33,7 +34,7 @@ export function DataTable<T>({
   data,
   height = 420,
   onRowClick,
-  empty = 'No rows.',
+  empty = t('No rows.'),
   initialSort = [],
   caption,
   sorting: controlledSorting,
@@ -97,13 +98,13 @@ export function DataTable<T>({
   if (data.length === 0) return <EmptyState>{empty}</EmptyState>
 
   return (
-    <div role="table" aria-label={caption} aria-rowcount={rows.length + 1} className="text-[13px]">
+    <div role="table" aria-label={caption} aria-rowcount={rows.length + 1} className="text-[14px]">
       <div role="rowgroup">
         {table.getHeaderGroups().map((hg) => (
           <div
             role="row"
             key={hg.id}
-            className="grid border-b border-border text-[11px] text-fg-3"
+            className="grid border-b border-border text-[12px] text-fg-3"
             style={{ gridTemplateColumns: template }}
           >
             {hg.headers.map((h) => {

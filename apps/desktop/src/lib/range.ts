@@ -1,4 +1,5 @@
 import { addDays, addHours, format, startOfDay, startOfHour, subDays } from 'date-fns'
+import { t as tr } from './i18n'
 
 /** Half-open [from, to) in UTC epoch ms; days follow the user's local time zone. */
 export interface TimeRange {
@@ -9,10 +10,10 @@ export interface TimeRange {
 export type RangePreset = 'today' | 'yesterday' | '7d' | '30d'
 
 export const RANGE_LABELS: Record<RangePreset, string> = {
-  today: 'Today',
-  yesterday: 'Yesterday',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
+  today: tr('Today'),
+  yesterday: tr('Yesterday'),
+  '7d': tr('Last 7 days'),
+  '30d': tr('Last 30 days'),
 }
 
 /** One local calendar day (handles DST: may be 23 or 25 hours). */
@@ -60,9 +61,9 @@ function parseLocalDate(s: string): Date | null {
 export function validateCustom(from: string, to: string, now: Date = new Date()): string | null {
   const f = parseLocalDate(from)
   const t = parseLocalDate(to)
-  if (!f || !t) return 'Enter both dates.'
-  if (f > t) return 'Start date must be on or before end date.'
-  if (f > now) return 'Start date is in the future.'
+  if (!f || !t) return tr('Enter both dates.')
+  if (f > t) return tr('Start date must be on or before end date.')
+  if (f > now) return tr('Start date is in the future.')
   if ((t.getTime() - f.getTime()) / 86_400_000 + 1 > MAX_RANGE_DAYS)
     return `Ranges are limited to ${MAX_RANGE_DAYS} days.`
   return null

@@ -24,7 +24,7 @@ export function Tooltip({
         <T.Content
           side={side}
           sideOffset={6}
-          className="z-50 max-w-xs rounded-md border border-border bg-elevated px-2.5 py-1.5 text-[12px] text-fg shadow-lg shadow-black/30"
+          className="z-50 max-w-xs glass-strong animate-fade rounded-md px-2.5 py-1.5 text-[13px] text-fg shadow-lg shadow-black/30"
         >
           {content}
           <T.Arrow className="fill-elevated" />

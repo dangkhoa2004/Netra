@@ -2,6 +2,7 @@ import { Check, Copy } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from './ui/button'
 import { Tooltip } from './ui/tooltip'
+import { t } from '../lib/i18n'
 
 /** Copies a value (IP, hostname, endpoint) to the clipboard. */
 export function CopyButton({ value, label }: { value: string; label: string }) {
@@ -17,8 +18,8 @@ export function CopyButton({ value, label }: { value: string; label: string }) {
     }
   }
   return (
-    <Tooltip content={done ? 'Copied' : `Copy ${label}`}>
-      <Button size="icon-sm" variant="ghost" aria-label={`Copy ${label}`} onClick={copy}>
+    <Tooltip content={done ? t('Copied') : t('Copy {what}', { what: t(label) })}>
+      <Button size="icon-sm" variant="ghost" aria-label={t('Copy {what}', { what: t(label) })} onClick={copy}>
         {done ? <Check size={13} className="text-success" /> : <Copy size={13} />}
       </Button>
     </Tooltip>

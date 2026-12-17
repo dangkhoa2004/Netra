@@ -13,6 +13,7 @@ import { ErrorState, EmptyState } from '../../components/ui/states'
 import { formatEndpoint, tcpStateLabel } from '../../lib/format'
 import { getConnections, type AppSummary, type ConnSort, type ConnectionRow } from '../../lib/ipc'
 import type { TimeRange } from '../../lib/range'
+import { dateLocale, t } from '../../lib/i18n'
 
 const PAGE = 500
 /** Collector refreshes live connections every 30 s; 45 s marks them current. */
@@ -90,13 +91,13 @@ export function ConnectionsExplorer({
     const cols: ColumnDef<ConnectionRow, unknown>[] = [
       {
         id: 'remote',
-        header: 'Remote IP',
+        header: t('Remote IP'),
         accessorKey: 'remote_address',
         cell: (c) => (
           <span className="group flex items-center gap-1">
-            <span className="truncate font-mono text-[12px]">{c.getValue<string>()}</span>
+            <span className="truncate font-mono text-[13px]">{c.getValue<string>()}</span>
             <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-              <CopyButton value={c.getValue<string>()} label="IP address" />
+              <CopyButton value={c.getValue<string>()} label={t('IP address')} />
             </span>
           </span>
         ),
@@ -104,15 +105,15 @@ export function ConnectionsExplorer({
       },
       {
         id: 'port',
-        header: 'Port',
+        header: t('Port'),
         accessorKey: 'remote_port',
         cell: (c) => (
           <span className="group flex items-center justify-end gap-1">
-            <span className="font-mono text-[12px]">{c.getValue<number>()}</span>
+            <span className="font-mono text-[13px]">{c.getValue<number>()}</span>
             <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100">
               <CopyButton
                 value={formatEndpoint(c.row.original.remote_address, c.row.original.remote_port)}
-                label="endpoint"
+                label={t('endpoint')}
               />
             </span>
           </span>
@@ -121,14 +122,14 @@ export function ConnectionsExplorer({
       },
       {
         id: 'host',
-        header: 'Hostname evidence',
+        header: t('Hostname evidence'),
         enableSorting: false,
         cell: (c) => (
           <span className="group flex min-w-0 items-center gap-1">
             <HostEvidence host={c.row.original.host} />
             {c.row.original.host && (
               <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100">
-                <CopyButton value={c.row.original.host.hostname} label="hostname" />
+                <CopyButton value={c.row.original.host.hostname} label={t('hostname')} />
               </span>
             )}
           </span>
@@ -137,7 +138,7 @@ export function ConnectionsExplorer({
       },
       {
         id: 'proto',
-        header: 'Proto',
+        header: t('Proto'),
         enableSorting: false,
         accessorKey: 'protocol',
         cell: (c) => <span className="uppercase text-fg-2">{c.getValue<string>()}</span>,
@@ -145,30 +146,30 @@ export function ConnectionsExplorer({
       },
       {
         id: 'state',
-        header: 'State',
+        header: t('State'),
         accessorKey: 'state',
         cell: (c) => <span className="text-fg-2">{tcpStateLabel(c.getValue<number>())}</span>,
         meta: { width: '96px' },
       },
       {
         id: 'first_seen',
-        header: 'First seen',
+        header: t('First seen'),
         accessorKey: 'first_seen_at',
-        cell: (c) => format(c.getValue<number>(), 'MMM d HH:mm:ss'),
+        cell: (c) => format(c.getValue<number>(), 'MMM d HH:mm:ss', { locale: dateLocale }),
         meta: { width: '124px' },
       },
       {
         id: 'last_seen',
-        header: 'Last seen',
+        header: t('Last seen'),
         accessorKey: 'last_seen_at',
-        cell: (c) => format(c.getValue<number>(), 'MMM d HH:mm:ss'),
+        cell: (c) => format(c.getValue<number>(), 'MMM d HH:mm:ss', { locale: dateLocale }),
         meta: { width: '124px' },
       },
     ]
     if (appId === undefined) {
       cols.unshift({
         id: 'app',
-        header: 'Application',
+        header: t('Application'),
         accessorKey: 'display_name',
         cell: (c) => (
           <Link
@@ -189,58 +190,58 @@ export function ConnectionsExplorer({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <label className="relative">
-          <span className="sr-only">Search connections</span>
+          <span className="sr-only">{t('Search connections')}</span>
           <Search size={14} className="absolute top-1/2 left-2.5 -translate-y-1/2 text-fg-3" aria-hidden />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="IP prefix, hostname prefix, port, app"
-            className="h-8 w-72 rounded-md border border-border bg-surface pr-2 pl-8 text-[13px] placeholder:text-fg-3"
+            placeholder={t('IP prefix, hostname prefix, port, app')}
+            className="h-8 w-72 rounded-md border border-border bg-surface pr-2 pl-8 text-[14px] placeholder:text-fg-3"
           />
         </label>
         <Segmented<Scope>
-          label="Connection scope"
+          label={t('Connection scope')}
           value={scope}
           onChange={setScope}
           options={[
-            { value: 'all', label: 'History' },
-            { value: 'current', label: 'Open now' },
+            { value: 'all', label: t('History') },
+            { value: 'current', label: t('Open now') },
           ]}
         />
         <Segmented<Fam>
-          label="IP version"
+          label={t('IP version')}
           value={fam}
           onChange={setFam}
           options={[
-            { value: 'any', label: 'IPv4 + IPv6' },
-            { value: 'v4', label: 'IPv4' },
-            { value: 'v6', label: 'IPv6' },
+            { value: 'any', label: t('IPv4 + IPv6') },
+            { value: 'v4', label: t('IPv4') },
+            { value: 'v6', label: t('IPv6') },
           ]}
         />
         {appId === undefined && apps && (
           <Select
-            label="Application"
+            label={t('Application')}
             value={app}
             onChange={setApp}
             className="w-48"
             options={[
-              { value: 'any', label: 'All applications' },
+              { value: 'any', label: t('All applications') },
               ...apps
                 .filter((a) => a.connections > 0)
                 .map((a) => ({ value: String(a.application_id), label: a.display_name })),
             ]}
           />
         )}
-        <span className="ml-auto text-[12px] text-fg-3" aria-live="polite">
+        <span className="ml-auto text-[13px] text-fg-3" aria-live="polite">
           {data ? `${data.rows.length.toLocaleString()} of ${data.total.toLocaleString()}` : ''}
           {query.isFetching && ' · updating'}
         </span>
       </div>
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
-      {data === null && <EmptyState>No data yet.</EmptyState>}
+      {data === null && <EmptyState>{t('No data yet.')}</EmptyState>}
       {data && (
         <DataTable
-          caption="Observed connections"
+          caption={t('Observed connections')}
           columns={columns}
           data={data.rows}
           height={520}
@@ -248,8 +249,8 @@ export function ConnectionsExplorer({
           onSortingChange={setSorting}
           empty={
             q || scope === 'current' || fam !== 'any' || app !== 'any'
-              ? 'No connections match the filters.'
-              : 'No connections in this period.'
+              ? t('No connections match the filters.')
+              : t('No connections in this period.')
           }
           footer={
             data.rows.length < data.total && (
@@ -259,14 +260,14 @@ export function ConnectionsExplorer({
                 disabled={limit >= 1000}
               >
                 {limit >= 1000
-                  ? 'Showing first 1,000 — refine the search'
-                  : `Load ${Math.min(PAGE, data.total - data.rows.length)} more`}
+                  ? t('Showing first 1,000 — refine the search')
+                  : t('Load {n} more', { n: Math.min(PAGE, data.total - data.rows.length) })}
               </Button>
             )
           }
         />
       )}
-      <p className="text-[11px] text-fg-3">
+      <p className="text-[12px] text-fg-3">
         TCP connections seen in 2-second snapshots; very short connections can be missed. Hostnames are DNS
         lookups observed on this PC, not proof the address served that site. Per-connection byte counts are
         not measured.
