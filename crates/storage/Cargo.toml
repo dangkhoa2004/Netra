@@ -1,0 +1,11 @@
+[package]
+name = "netra-storage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "SQLite persistence for Netra"
+
+[dependencies]
+anyhow.workspace = true
+rusqlite = { version = "0.44.0", features = ["bundled", "backup"] }
+serde = { version = "1.0.230", features = ["derive"] }

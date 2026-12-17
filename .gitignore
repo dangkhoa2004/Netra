@@ -1,0 +1,10 @@
+/target/
+node_modules/
+dist/
+apps/desktop/src-tauri/gen/schemas/
+*.log
+.env
+.env.*
+!.env.example
+coverage/
+*.tsbuildinfo

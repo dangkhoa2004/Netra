@@ -1,0 +1,20 @@
+[package]
+name = "netra-collector"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "netra-collector"
+path = "src/main.rs"
+
+[dependencies]
+anyhow.workspace = true
+netra-telemetry = { path = "../telemetry" }
+netra-storage = { path = "../storage" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tracing = "0.1.45"
+tracing-appender = "0.2.6"
+tracing-subscriber = { version = "0.3.24", features = ["fmt", "json", "env-filter"] }
+windows = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Threading", "Win32_System_Pipes", "Win32_Storage_FileSystem", "Win32_System_IO", "Win32_System_Console", "Win32_System_RemoteDesktop", "Win32_UI_Accessibility", "Win32_UI_WindowsAndMessaging", "Win32_System_LibraryLoader", "Win32_System_Power", "Win32_System_Memory", "Win32_Graphics_Gdi"] }
