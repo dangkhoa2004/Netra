@@ -1,0 +1,5 @@
+allowBuilds:
+  esbuild: true
+minimumReleaseAgeExclude:
+  - '@tanstack/react-virtual@3.15.3'
+  - '@tanstack/virtual-core@3.22.1'

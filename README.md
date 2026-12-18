@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="apps/desktop/src/assets/brand/netra-icon-128.png" alt="Netra" width="112" />
+<img src="src/assets/brand/netra-icon-128.png" alt="Netra" width="112" />
 
 # Netra
 
@@ -110,27 +110,28 @@ Requirements: Windows 11, [Rust](https://rustup.rs) (stable, MSVC), [Node.js](ht
 
 ```powershell
 git clone https://github.com/dangkhoa2004/Netra.git
-cd Netra/apps/desktop
-npm install
-npx tauri build        # app + NSIS/MSI installers in ../../target/release/bundle
+cd Netra
+pnpm install
+pnpm tauri build        # app + NSIS/MSI installers in the Cargo target folder (target/release/bundle by default)
 ```
 
 Useful commands:
 
 ```powershell
 cargo test                       # Rust: telemetry, storage, collector, desktop backend
-npm test                         # frontend unit tests (apps/desktop)
-npx tauri dev                    # run the app in development mode
+pnpm test                         # frontend unit tests
+pnpm tauri dev                    # run the app in development mode
 ```
 
 Project layout:
 
 ```
-crates/telemetry    Windows sources: foreground, idle, connections, adapters, ETW
-crates/storage      SQLite schema, migrations, queries, retention, backup
-crates/collector    background collector (netra-collector.exe), IPC, alerts
-apps/desktop        Tauri 2 + React UI (src) and Rust backend (src-tauri)
-migrations          SQL migrations
+src                 React UI (Tauri 2 frontend)
+src-tauri           Rust backend (Tauri app, Cargo workspace root)
+src-tauri/crates/telemetry    Windows sources: foreground, idle, connections, adapters, ETW
+src-tauri/crates/storage      SQLite storage, queries, retention, backup
+src-tauri/crates/collector    background collector (netra-collector.exe), IPC, alerts
+src-tauri/migrations          SQL migrations
 ```
 
 ## License
