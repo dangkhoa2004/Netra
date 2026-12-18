@@ -48,7 +48,7 @@ export function NetworkPermission() {
             )}
           </p>
           {enable.data?.cancelled && (
-            <p className="mt-1 text-warning">Permission was not granted; nothing changed.</p>
+            <p className="mt-1 text-warning">{t('Permission was not granted; nothing changed.')}</p>
           )}
           {err && <p className="mt-1 text-danger">{err.message}</p>}
         </div>

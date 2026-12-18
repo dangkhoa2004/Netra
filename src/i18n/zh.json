@@ -211,6 +211,8 @@
   "No connections.": "没有连接。",
   "No data yet.": "暂无数据。",
   "No data yet. Start the collector from the sidebar.": "暂无数据。请从侧边栏启动采集器。",
+  "No data yet. Start the collector from the sidebar; activity appears here within a few seconds.": "暂无数据。请从侧边栏启动采集器；几秒钟内活动将显示在此处。",
+  "Permission was not granted; nothing changed.": "未授予权限；没有任何更改。",
   "No foreground activity in this period.": "此期间无前台活动。",
   "No foreground activity.": "无前台活动。",
   "No matches.": "无匹配结果。",

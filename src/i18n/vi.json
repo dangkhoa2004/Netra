@@ -211,6 +211,8 @@
   "No connections.": "Không có kết nối.",
   "No data yet.": "Chưa có dữ liệu.",
   "No data yet. Start the collector from the sidebar.": "Chưa có dữ liệu. Hãy khởi động collector từ thanh bên.",
+  "No data yet. Start the collector from the sidebar; activity appears here within a few seconds.": "Chưa có dữ liệu. Hãy khởi động collector từ thanh bên; hoạt động sẽ hiện ở đây trong vài giây.",
+  "Permission was not granted; nothing changed.": "Quyền chưa được cấp; không có gì thay đổi.",
   "No foreground activity in this period.": "Không có hoạt động trong khoảng này.",
   "No foreground activity.": "Không có hoạt động.",
   "No matches.": "Không có kết quả.",

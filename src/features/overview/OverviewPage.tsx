@@ -41,7 +41,7 @@ export function OverviewPage() {
       {query.isError && <ErrorState error={query.error} onRetry={() => void query.refetch()} />}
       {query.data && !query.data.data.db_available && (
         <div className="glass rounded-card p-6 text-fg-2">
-          No data yet. Start the collector from the sidebar; activity appears here within a few seconds.
+          {t('No data yet. Start the collector from the sidebar; activity appears here within a few seconds.')}
         </div>
       )}
       {query.data && query.data.data.db_available && (
