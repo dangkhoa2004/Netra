@@ -105,33 +105,46 @@ export it.
 
 ## Build from source
 
-Requirements: Windows 11, [Rust](https://rustup.rs) (stable, MSVC), [Node.js](https://nodejs.org)
-20+, Visual Studio Build Tools (C++), WebView2 runtime.
+**Requirements:** Windows 11, [Rust](https://rustup.rs) (stable, MSVC), [Node.js](https://nodejs.org) 20+,
+[pnpm](https://pnpm.io), Visual Studio Build Tools (C++) and the WebView2 runtime.
 
 ```powershell
 git clone https://github.com/dangkhoa2004/Netra.git
 cd Netra
 pnpm install
-pnpm tauri build        # app + NSIS/MSI installers in the Cargo target folder (target/release/bundle by default)
+pnpm tauri dev      # run the app with hot reload
+pnpm tauri build    # app and NSIS/MSI installers in the Cargo target folder (target/release/bundle by default)
 ```
 
-Useful commands:
+Checks:
 
 ```powershell
-cargo test                       # Rust: telemetry, storage, collector, desktop backend
-pnpm test                         # frontend unit tests
-pnpm tauri dev                    # run the app in development mode
+pnpm typecheck
+pnpm lint
+pnpm test
+cd src-tauri; cargo test --workspace
 ```
 
-Project layout:
+## Tech stack
+
+| Layer     | Tools                                                                                   |
+| --------- | --------------------------------------------------------------------------------------- |
+| Desktop   | Tauri 2, Rust (Cargo workspace: telemetry, storage, collector)                          |
+| Interface | React, TypeScript, Vite, Tailwind CSS 4, Radix UI, Lucide, Recharts                     |
+| State     | TanStack Query, TanStack Table / Virtual, Zustand, React Router                         |
+| Storage   | SQLite (migrations in `src-tauri/migrations`)                                           |
+| Tests     | Vitest, `cargo test`                                                                    |
+
+## Project layout
 
 ```
-src                 React UI (Tauri 2 frontend)
-src-tauri           Rust backend (Tauri app, Cargo workspace root)
-src-tauri/crates/telemetry    Windows sources: foreground, idle, connections, adapters, ETW
-src-tauri/crates/storage      SQLite storage, queries, retention, backup
-src-tauri/crates/collector    background collector (netra-collector.exe), IPC, alerts
-src-tauri/migrations          SQL migrations
+src/                         React UI (Tauri 2 frontend)
+src-tauri/                   Tauri app and Cargo workspace root
+src-tauri/crates/telemetry   Windows sources: foreground, idle, connections, adapters, ETW
+src-tauri/crates/storage     SQLite storage, queries, retention, backup
+src-tauri/crates/collector   background collector (netra-collector.exe), IPC, alerts
+src-tauri/migrations         SQL migrations
+scripts/                     build helpers (collector staging, brand assets)
 ```
 
 ## License
@@ -148,8 +161,6 @@ Netra là ứng dụng theo dõi cho Windows 11, đặt quyền riêng tư lên 
 dụng nào, trong bao lâu, và chúng làm gì trên mạng. Mọi dữ liệu nằm trong một file SQLite trên máy
 của bạn — không tài khoản, không đám mây, không gửi dữ liệu đi đâu.
 
-**Tính năng chính**
-
 - **Thời gian sử dụng** theo cửa sổ đang dùng; không tính lúc rảnh, khoá máy hay sleep.
 - **Mạng mặc định và VPN đo riêng**, không cần quyền admin; lưu lượng VPN đã nằm trong mạng mặc
   định nên hai số không cộng lại.
@@ -159,7 +170,7 @@ của bạn — không tài khoản, không đám mây, không gửi dữ liệu
 - **Quản lý dữ liệu**: thời gian lưu giữ, xuất CSV/JSON, sao lưu, khôi phục, xoá có xác nhận.
 - Khay hệ thống, khởi động cùng Windows, giao diện kính mờ, sáng/tối, 3 ngôn ngữ.
 
-**Cài đặt**: tải `Netra_x.y.z_x64-setup.exe` ở mục [Releases](https://github.com/dangkhoa2004/Netra/releases/latest)
+**Cài đặt:** tải `Netra_x.y.z_x64-setup.exe` ở mục [Releases](https://github.com/dangkhoa2004/Netra/releases/latest)
 và chạy (cài cho người dùng hiện tại, không cần admin). Bộ cài chưa được ký số nên SmartScreen có
 thể cảnh báo — chọn **More info → Run anyway** nếu bạn tin nguồn tải.
 
